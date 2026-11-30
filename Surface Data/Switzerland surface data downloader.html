@@ -72,6 +72,8 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left
 .plotwrap{position:relative}#plotCv{width:100%;height:340px;display:block;background:#fff;border:1px solid var(--border);border-radius:8px}
 #plotTip{position:absolute;pointer-events:none;line-height:1.5;background:rgba(26,32,48,.92);color:#fff;font:12px var(--mono);padding:4px 8px;border-radius:6px;display:none;white-space:nowrap;z-index:5}
 .extgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-top:12px}.extcard{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--surface2)}.extcard h4{font-size:12.5px;margin-bottom:6px}.extcard .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.extcard table{font-size:11.5px}.extcard th,.extcard td{padding:2px 5px}.extcard td.v{font-family:var(--mono);text-align:right}
+.altin{padding:6px 8px;border:1px solid var(--border2);border-radius:8px;font:inherit;background:var(--surface);color:var(--text)}
+.altscroll{max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-top:6px}
 .note{background:#fff7e6;border:1px solid #f0c36b;color:#7a5200;border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:8px}
 footer{max-width:1500px;margin:0 auto 24px;padding:0 16px;font-size:12.5px;color:var(--muted)}footer a{color:var(--accent)}
 </style>
@@ -98,6 +100,16 @@ footer{max-width:1500px;margin:0 auto 24px;padding:0 16px;font-size:12.5px;color
       <div class="row" style="margin-top:0"><input type="search" id="placeQ" placeholder="e.g. Bern or 4051" style="flex:1;min-width:140px"><button class="btn" id="placeBtn">Search</button></div>
       <select id="placeRes" hidden style="width:100%;margin-top:6px;padding:7px;border:1px solid var(--border2);border-radius:8px"></select>
       <div id="nearBox" class="hint"></div>
+    </div>
+    <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+      <div class="lbl" style="color:var(--text)">Stations at a similar height to another station</div>
+      <div class="row" style="margin-top:0"><select id="altRef" class="altin" style="flex:1;min-width:180px"></select></div>
+      <div class="row" style="align-items:center">
+        <label class="hint" style="margin:0">± <input type="number" id="altTol" class="altin" value="200" min="0" step="10" style="width:76px"> m</label>
+        <label class="hint" style="margin:0">within <input type="number" id="altDist" class="altin" placeholder="any" min="0" step="5" style="width:76px"> km</label>
+        <select id="altSort" class="altin"><option value="km" selected>sort by distance</option><option value="dh">sort by Δ height</option></select>
+      </div>
+      <div id="altBox" class="hint"></div>
     </div>
   </div>
   <div class="card">
@@ -269,7 +281,7 @@ async function loadCategory(cat){
   state.res=new Set(state.availRes.includes('d')?['d']:state.availRes.slice(0,1));
   state.periods=new Set(['recent','now','historical'].filter(x=>state.availPer.includes(x)).slice(0,1));
   await applyStationMeta(cat);
-  state.param='';buildChips();buildMarkers();buildStations();render(false,true);updateNearest();refreshParamList();
+  state.param='';buildChips();buildMarkers();buildStations();render(false,true);updateNearest();buildAltRef();refreshParamList();
 }
 function chip(container,value,label,sub,set,disabled){
   const l=document.createElement('label');l.className='chip'+(set.has(value)?' on':'');l.dataset.v=value;
@@ -337,6 +349,7 @@ function updatePeriodAvail(){
 function render(keepList,fit){
   updatePeriodAvail();updateMap(!!fit);
   if(!keepList)buildStations();else $('stCount').textContent=`${state.sel.size} of ${state.stations.size} stations selected`;
+  if(typeof refreshAltBtns==='function')refreshAltBtns();
   const p=plan();updatePlotCard();
   $('planBody').innerHTML=p.slice(0,2000).map(a=>`<tr><td><b>${a.station.toUpperCase()}</b></td><td>${RES_LABEL[a.res]||a.res}</td><td>${a.period}${a.decade?' '+a.decade:''}</td><td>${a.name}</td></tr>`).join('')+(p.length>2000?`<tr><td colspan=4>… ${p.length-2000} more</td></tr>`:'');
   $('sum').textContent=p.length?`${p.length} file${p.length>1?'s':''} from ${state.sel.size} station${state.sel.size>1?'s':''}`:'No files selected yet';
@@ -646,7 +659,7 @@ async function usePlace(x){
   try{const [E,N]=toLV95(place.lat,place.lon);const r=await fetch(`https://api3.geo.admin.ch/rest/services/height?easting=${E.toFixed(1)}&northing=${N.toFixed(1)}&sr=2056`);if(r.ok){const j=await r.json();const v=parseFloat(j.height);if(Number.isFinite(v))place.h=v}}catch{}
   if(place.marker)map.removeLayer(place.marker);
   place.marker=L.circleMarker([place.lat,place.lon],{radius:8,weight:3,color:'#fff',fillColor:'#d92d20',fillOpacity:1}).addTo(map).bindTooltip(place.label);
-  updateNearest(true);
+  updateNearest(true);buildAltRef();
 }
 function updateNearest(fit){
   const box=$('nearBox');
@@ -661,6 +674,58 @@ function updateNearest(fit){
   $('nearAll').onclick=()=>{list.forEach(({s})=>state.sel.add(s.id));render(false,true)};
   if(fit){const pts=[L.latLng(place.lat,place.lon),...list.map(({s})=>L.latLng(s.lat,s.lon))];map.fitBounds(L.latLngBounds(pts),{padding:[30,30],maxZoom:12})}
 }
+// ---------- stations at a similar height to a reference station ----------
+let altMarker=null;
+function buildAltRef(){
+  const sel=$('altRef'),prev=sel.value;sel.innerHTML='';
+  sel.add(new Option('– choose a reference station –',''));
+  if(Number.isFinite(place.h))sel.add(new Option(`📍 Searched place: ${place.label} (${place.h.toFixed(0)} m)`,'@place'));
+  const withH=[...state.stations.values()].filter(s=>Number.isFinite(s.h)).sort((a,b)=>a.id.localeCompare(b.id));
+  for(const s of withH)sel.add(new Option(`${s.id.toUpperCase()}${s.title?' – '+s.title:''} (${s.h.toFixed(0)} m)`,s.id));
+  if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+  if(!withH.length&&state.stations.size){$('altBox').textContent='No station heights available for this network (station metadata could not be loaded).';return}
+  updateAlt(false);
+}
+function updateAlt(fit){
+  const box=$('altBox'),v=$('altRef').value;
+  if(altMarker){map.removeLayer(altMarker);altMarker=null}
+  if(!v){box.textContent='';return}
+  let ref;
+  if(v==='@place'){if(!Number.isFinite(place.h)){box.textContent='';return}ref={id:null,label:place.label,h:place.h,lat:place.lat,lon:place.lon}}
+  else{const s=state.stations.get(v);if(!s||!Number.isFinite(s.h)){box.textContent='';return}ref={id:s.id,label:s.id.toUpperCase()+(s.title?' – '+s.title:''),h:s.h,lat:s.lat,lon:s.lon}}
+  const tol=Math.max(0,parseFloat($('altTol').value)||0),maxKm=parseFloat($('altDist').value),hasPos=Number.isFinite(ref.lat)&&Number.isFinite(ref.lon);
+  const noH=[...state.stations.values()].filter(s=>!Number.isFinite(s.h)).length;
+  let list=[...state.stations.values()].filter(s=>s.id!==ref.id&&Number.isFinite(s.h)&&Math.abs(s.h-ref.h)<=tol)
+    .map(s=>({s,dh:s.h-ref.h,km:hasPos&&Number.isFinite(s.lat)&&Number.isFinite(s.lon)?hav(ref.lat,ref.lon,s.lat,s.lon):NaN}));
+  if(Number.isFinite(maxKm)&&maxKm>0)list=list.filter(x=>Number.isFinite(x.km)&&x.km<=maxKm);
+  const byKm=(a,b)=>(Number.isFinite(a.km)?a.km:1e9)-(Number.isFinite(b.km)?b.km:1e9);
+  list.sort($('altSort').value==='km'?byKm:(a,b)=>Math.abs(a.dh)-Math.abs(b.dh)||byKm(a,b));
+  if(hasPos){altMarker=L.circleMarker([ref.lat,ref.lon],{radius:11,weight:3,color:'#e8590c',fill:false}).addTo(map).bindTooltip(`Height reference: ${ref.label} · ${ref.h.toFixed(0)} m`)}
+  const head=`Reference <b>${ref.label}</b> · ${ref.h.toFixed(0)} m a.s.l. · range ${(ref.h-tol).toFixed(0)}–${(ref.h+tol).toFixed(0)} m`;
+  const foot=`<div style="margin-top:4px">Δ height = station height minus reference height. Tolerance is preset to 200–300 m depending on the reference height and can be changed. Only stations of the current network are compared${noH?`; ${noH} station(s) without height information are ignored`:''}.</div>`;
+  if(!list.length&&!ref.id){box.innerHTML=`${head}<br>No station within ±${tol.toFixed(0)} m${Number.isFinite(maxKm)&&maxKm>0?` and ${maxKm} km`:''}. Increase the tolerance.${foot}`;return}
+  const none=list.length?'':`<br><span class="err">No other station within ±${tol.toFixed(0)} m${Number.isFinite(maxKm)&&maxKm>0?` and ${maxKm} km`:''} – increase the tolerance.</span>`;
+  const btn=id=>`<button class="btn altTog" data-id="${id}" style="padding:3px 8px"></button>`;
+  const refRow=ref.id?`<tr style="background:#fff1e6"><td><b>${ref.id.toUpperCase()}</b> <span style="color:#e8590c;font-weight:700">reference</span><br><span style="color:var(--muted)">${state.stations.get(ref.id).title||''}</span></td><td>${ref.h.toFixed(0)} m</td><td>±0 m</td><td>0.0 km</td><td>${btn(ref.id)}</td></tr>`:'';
+  const rows=refRow+list.map(({s,dh,km})=>`<tr><td><b>${s.id.toUpperCase()}</b><br><span style="color:var(--muted)">${s.title||''}</span></td><td>${s.h.toFixed(0)} m</td><td>${(dh>0?'+':'')+dh.toFixed(0)} m</td><td>${Number.isFinite(km)?km.toFixed(1)+' km':'n/a'}</td><td>${btn(s.id)}</td></tr>`).join('');
+  const nearest=[...list].sort(byKm).slice(0,ref.id?MAXPLOT-1:MAXPLOT).map(x=>x.s.id),plotSet=ref.id?[ref.id,...nearest]:nearest;
+  box.innerHTML=`${head}${none}<div class="altscroll"><table><thead><tr><th>Station</th><th>Height</th><th>Δ height</th><th>Distance</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`+
+    `<div class="row"><button class="btn pri" id="altPlot" title="Replaces the current selection">📈 For the time series: ${ref.id?'reference + '+nearest.length+' nearest':nearest.length+' nearest'} (${plotSet.map(x=>x.toUpperCase()).join(', ')})</button></div>`+
+    `<div class="row"><button class="btn" id="altAll">⬇ For download: add all ${list.length}${ref.id?' + reference':''}</button></div>`+
+    `<div style="margin-top:4px">＋ / ✓ adds or removes a single station. The time-series button <b>replaces</b> the selection with at most ${MAXPLOT} stations so they can be plotted; for downloads there is no limit.</div>${foot}`;
+  box.querySelectorAll('button.altTog').forEach(b=>b.onclick=()=>{const id=b.dataset.id;state.sel.has(id)?state.sel.delete(id):state.sel.add(id);render()});
+  $('altPlot').onclick=()=>{state.sel=new Set(plotSet);render(false,true)};
+  $('altAll').onclick=()=>{if(ref.id)state.sel.add(ref.id);list.forEach(({s})=>state.sel.add(s.id));render(false,true)};
+  refreshAltBtns();
+  if(fit){const pts=list.filter(x=>Number.isFinite(x.s.lat)&&Number.isFinite(x.s.lon)).map(x=>L.latLng(x.s.lat,x.s.lon));if(hasPos)pts.push(L.latLng(ref.lat,ref.lon));if(pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[30,30],maxZoom:11})}
+}
+function refreshAltBtns(){document.querySelectorAll('#altBox button.altTog').forEach(b=>{const on=state.sel.has(b.dataset.id);b.textContent=on?'✓':'＋';b.title=on?'Remove from selection':'Add to selection';b.classList.toggle('pri',on)})}
+// default tolerance: 200 m up to 1000 m a.s.l., rising linearly to 300 m from 2000 m a.s.l. (fewer mountain stations)
+function autoTol(h){return Math.round((200+100*Math.min(1,Math.max(0,(h-1000)/1000)))/10)*10}
+$('altRef').onchange=()=>{const v=$('altRef').value,h=v==='@place'?place.h:state.stations.get(v)?.h;if(Number.isFinite(h))$('altTol').value=autoTol(h);updateAlt(true)};
+$('altSort').onchange=()=>updateAlt(false);
+$('altTol').addEventListener('input',()=>updateAlt(false));
+$('altDist').addEventListener('input',()=>updateAlt(false));
 $('placeBtn').onclick=placeSearch;
 $('placeQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();placeSearch()}});
 $('placeRes').onchange=e=>usePlace(e.target._res[Number(e.target.value)]);
