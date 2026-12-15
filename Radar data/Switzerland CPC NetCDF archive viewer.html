@@ -76,9 +76,22 @@ footer{max-width:1550px;margin:0 auto 28px;padding:0 clamp(12px,3vw,34px);font-s
   <div class="row3" style="margin-top:9px"><button id="playBtn" type="button" disabled>▶ Play</button><button id="prevBtn" class="secondary" type="button" disabled>◀ Previous</button><button id="nextBtn" class="secondary" type="button" disabled>Next ▶</button></div>
   <div class="field" style="margin:10px 0 0"><label for="speedSelect">Animation speed</label><select id="speedSelect"><option value="1500">Slow · 1.5 s</option><option value="800" selected>Normal · 0.8 s</option><option value="350">Fast · 0.35 s</option></select></div>
 </div>
+<div class="field" style="margin-top:15px">
+  <label>4. Day(s) for the time-series plot</label>
+  <div class="row3" style="margin-bottom:8px"><button id="plotDaysShown" class="secondary" type="button" disabled style="padding:7px 6px;font-size:13px">Shown day</button><button id="plotDaysAll" class="secondary" type="button" disabled style="padding:7px 6px;font-size:13px">All days</button><button id="plotDaysNone" class="secondary" type="button" disabled style="padding:7px 6px;font-size:13px">None</button></div>
+  <div id="plotDays" style="max-height:180px;overflow:auto;border:1px solid #cfdcea;border-radius:9px;padding:6px 10px;background:#fff;font-size:14px"><span class="small">Load a file first — the days it contains will be listed here.</span></div>
+  <div class="small" id="plotDaysInfo" style="margin-top:5px"></div>
+</div>
+<div class="field" style="margin-top:15px">
+  <label for="plzInput">5. Locality for the plot (PLZ / place name)</label>
+  <div style="display:grid;grid-template-columns:1fr auto;gap:9px"><input id="plzInput" type="search" placeholder="e.g. 8001 or Zürich" autocomplete="off" aria-label="Postcode or locality"><button id="plzSearchBtn" class="secondary" type="button" style="width:auto;padding:10px 14px">Search</button></div>
+  <select id="plzResults" disabled style="margin-top:8px" aria-label="Matching localities"><option>Enter a PLZ or locality…</option></select>
+  <button id="plzPlotBtn" type="button" disabled style="margin-top:8px">📈 Plot selected day(s) at this locality</button>
+  <div class="small" id="plzInfo" style="margin-top:5px">Looks up Swiss postcodes and municipalities via the swisstopo search service (geo.admin.ch). The plot uses the grid cell at the locality's reference point (nearest cell, no area average).</div>
+</div>
 <div id="status" class="status">Load a netCDF file to begin.</div><div class="progress"><div id="progressBar"></div></div>
 <div id="fileMeta" class="meta"></div>
-<div class="hint"><b>Click the map</b> to read the exact grid value under the cursor (nearest cell, no interpolation), and offers a time-series plot + CSV export across the whole selected day at that point.<br><br>Values are shown in <b>mm/h</b>. For a full day of hourly data, the precipitation actually fallen in each hour numerically equals the hourly rate, so no extra conversion is applied; the time-series plot/CSV note this explicitly.<br><br>Only the netCDF's own <code>x</code>/<code>y</code> (LV95/EPSG:2056) coordinates and its own fill-value/scale/offset metadata are used to interpret the data — nothing is assumed beyond what the file itself declares. Values below 0.1 mm (including exactly 0) and implausibly huge fill-sentinel values are both treated as no-data — shown fully transparent on the map, excluded from the colour scale, and shown as "no data" in the click popup, plot, and CSV. The colour scale itself uses the same fixed classification (0.1/0.3/0.5/1/2/3/5/10/20/30/50/100 mm/h) as the live precipitation viewer.</div>
+<div class="hint"><b>Click the map</b> to read the exact grid value under the cursor (nearest cell, no interpolation), and offers a time-series plot + CSV export at that point for the day(s) ticked under step 4 — one, several or all days contained in the loaded file(s).<br><br>Values are shown in <b>mm/h</b>. For the daily/total sums in the plot and CSV, each rate is multiplied by the file's time step (hourly data: 1 mm/h × 1 h = 1 mm), so sums are in mm.<br><br>Only the netCDF's own <code>x</code>/<code>y</code> (LV95/EPSG:2056) coordinates and its own fill-value/scale/offset metadata are used to interpret the data — nothing is assumed beyond what the file itself declares. Values below 0.1 mm (including exactly 0) and implausibly huge fill-sentinel values are both treated as no-data — shown fully transparent on the map, excluded from the colour scale, and shown as "no data" in the click popup, plot, and CSV. The colour scale itself uses the same fixed classification (0.1/0.3/0.5/1/2/3/5/10/20/30/50/100 mm/h) as the live precipitation viewer.</div>
 </section>
 <section class="card mapcard"><div class="maptop"><strong id="mapTitle">No precipitation map loaded</strong><span id="mapSubtitle">Switzerland · LV95 / EPSG:2056</span></div><div class="legend"><div class="legend-title" id="legendTitle">mm/h</div><div class="bar" style="background:linear-gradient(90deg,#c7e9ff 0% 8.33%,#94cef7 8.33% 16.67%,#5db5eb 16.67% 25%,#2ba4dc 25% 33.33%,#22b5ab 33.33% 41.67%,#37b55a 41.67% 50%,#8cc53a 50% 58.33%,#edd632 58.33% 66.67%,#f79e28 66.67% 75%,#ed6523 75% 83.33%,#d62d28 83.33% 91.67%,#7e0f5c 91.67% 100%)"></div><div class="ticks" id="legendTicks"><span style="left:0%">0.1</span><span style="left:25%;transform:translateX(-50%)">1</span><span style="left:58.33%;transform:translateX(-50%)">10</span><span style="left:83.33%;transform:translateX(-50%)">50</span><span style="right:0%">≥100 mm/h</span></div></div><div id="map"></div><div id="loader" class="loader">Processing data…</div></section>
 </div>
@@ -95,7 +108,7 @@ footer{max-width:1550px;margin:0 auto 28px;padding:0 clamp(12px,3vw,34px);font-s
 </section>
 </main>
 <footer><div class="license-box"><strong>License and source information</strong><br>
-Software code of this viewer: <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT License</a>. No data is fetched by this page — everything comes from the netCDF file(s) you load locally. If that data originates from MeteoSwiss, the required attribution when reproducing or redistributing it is <q>Source: MeteoSwiss</q>. Base map: © <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener">swisstopo</a>.
+Software code of this viewer: <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT License</a>. No precipitation data is fetched by this page — everything comes from the netCDF file(s) you load locally. The PLZ/locality search sends only the text you type to the swisstopo search service (api3.geo.admin.ch). If that data originates from MeteoSwiss, the required attribution when reproducing or redistributing it is <q>Source: MeteoSwiss</q>. Base map: © <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener">swisstopo</a>.
 External libraries retain their own licenses: Leaflet (BSD-2-Clause), Proj4js (MIT), pako (MIT). <a href="https://github.com/usnistgov/jsfive" target="_blank" rel="noopener">jsfive</a> (NIST) is distributed under its own <a href="https://github.com/usnistgov/jsfive/blob/master/LICENSE.txt" target="_blank" rel="noopener">LICENSE.txt</a>, not a plain MIT license &ndash; see that file for the exact terms.
 <details><summary>Full MIT License text</summary><pre>MIT License
 
@@ -112,7 +125,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 proj4.defs('EPSG:2056','+proj=somerc +lat_0=46.95240555555556 +lon_0=7.439583333333333 +k_0=1 +x_0=2600000 +y_0=1200000 +ellps=bessel +towgs84=674.374,15.056,405.346,0,0,0,0 +units=m +no_defs');
 
 const $=id=>document.getElementById(id);
-const ui={localFile:$('localFile'),localFolder:$('localFolder'),day:$('daySelect'),load:$('loadDayBtn'),timeSelect:$('timeSelect'),slider:$('timeSlider'),play:$('playBtn'),prev:$('prevBtn'),next:$('nextBtn'),speed:$('speedSelect'),time:$('timeLabel'),frame:$('frameLabel'),status:$('status'),progress:$('progressBar'),meta:$('fileMeta'),loader:$('loader'),title:$('mapTitle'),subtitle:$('mapSubtitle'),legendTitle:$('legendTitle'),legendTicks:$('legendTicks'),chartCard:$('chartCard'),chartTitle:$('chartTitle'),chartSubtitle:$('chartSubtitle'),chartCanvas:$('chartCanvas'),chartCloseBtn:$('chartCloseBtn'),chartExportBtn:$('chartExportBtn')};
+const ui={localFile:$('localFile'),localFolder:$('localFolder'),day:$('daySelect'),load:$('loadDayBtn'),timeSelect:$('timeSelect'),slider:$('timeSlider'),play:$('playBtn'),prev:$('prevBtn'),next:$('nextBtn'),speed:$('speedSelect'),time:$('timeLabel'),frame:$('frameLabel'),status:$('status'),progress:$('progressBar'),meta:$('fileMeta'),loader:$('loader'),title:$('mapTitle'),subtitle:$('mapSubtitle'),legendTitle:$('legendTitle'),legendTicks:$('legendTicks'),chartCard:$('chartCard'),chartTitle:$('chartTitle'),chartSubtitle:$('chartSubtitle'),chartCanvas:$('chartCanvas'),chartCloseBtn:$('chartCloseBtn'),chartExportBtn:$('chartExportBtn'),plzInput:$('plzInput'),plzSearch:$('plzSearchBtn'),plzResults:$('plzResults'),plzPlot:$('plzPlotBtn'),plzInfo:$('plzInfo'),plotDays:$('plotDays'),plotDaysInfo:$('plotDaysInfo'),plotDaysAll:$('plotDaysAll'),plotDaysNone:$('plotDaysNone'),plotDaysShown:$('plotDaysShown')};
+ui.plotDaysBtns=[ui.plotDaysAll,ui.plotDaysNone,ui.plotDaysShown];
 
 const map=L.map('map',{preferCanvas:true}).setView([46.8,8.25],7);
 L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',{maxZoom:18,attribution:'&copy; <a href="https://www.swisstopo.admin.ch/">swisstopo</a>'}).addTo(map);
@@ -318,7 +332,8 @@ function ncReadWhole1D(buffer,v){
 // straight from the (big-endian) file buffer on demand instead of holding a
 // pre-decoded copy of the whole 3D variable in memory.
 class LazyNcSliceReader{
-  constructor(buffer,begin,sliceElems){this.buffer=buffer;this.begin=begin;this.sliceElems=sliceElems}
+  constructor(buffer,begin,sliceElems){this.buffer=buffer;this.begin=begin;this.sliceElems=sliceElems;this.dv=new DataView(buffer)}
+  valueAt(flatIndex){return this.dv.getFloat32(this.begin+flatIndex*4,false)}
   subarray(start,end){
     const t=Math.floor(start/this.sliceElems);
     const byteOffset=this.begin+t*this.sliceElems*4;
@@ -398,8 +413,12 @@ function buildDataset(decodedList){
     for(let i=0;i<d.nTime;i++)steps.push({srcIdx,localIndex:i,date:utcDateKey(d.times[i]),time:d.times[i]});
   });
   steps.sort((a,b)=>a.time-b.time);
+  // Time resolution (hours) = median spacing between consecutive steps.
+  const diffs=[];for(let i=1;i<steps.length;i++){const d=steps[i].time-steps[i-1].time;if(d>0)diffs.push(d)}
+  diffs.sort((a,b)=>a-b);
+  const stepHours=diffs.length?diffs[Math.floor(diffs.length/2)]/3600000:1;
   const first=decodedList[0];
-  return{sources:decodedList,steps,label:first.label,unit:first.unit,bounds:first.bounds,sourceExtent:first.sourceExtent,projection:first.projection,nX:first.nX,nY:first.nY,swap:first.swap,xAscending:first.xAscending,yAscending:first.yAscending,fill:first.fill,scale:first.scale,offset:first.offset};
+  return{sources:decodedList,steps,stepHours,label:first.label,unit:first.unit,bounds:first.bounds,sourceExtent:first.sourceExtent,projection:first.projection,nX:first.nX,nY:first.nY,swap:first.swap,xAscending:first.xAscending,yAscending:first.yAscending,fill:first.fill,scale:first.scale,offset:first.offset};
 }
 function utcDateKey(d){return d.toISOString().slice(0,10)}
 
@@ -428,6 +447,7 @@ function prepareDayFrames(){
     :'<option>No time steps for this day</option>';
   if(ok)ui.timeSelect.value='0';
   if(ui.chartCard){ui.chartCard.style.display='none'}
+  updatePlzPlotBtn();
 }
 
 // ─── rendering (pixel-accurate Web-Mercator resampling for LV95 data) ──────
@@ -446,9 +466,13 @@ function stepSlice(stepIndex){
   return src.raw.subarray?src.raw.subarray(start,start+dataset.nY*dataset.nX):src.raw.slice(start,start+dataset.nY*dataset.nX);
 }
 function rawValueAt(slice,gy,gx){
-  const {nX,nY,swap,fill,scale,offset}=dataset;
+  const {nX,nY,swap}=dataset;
   const idx=swap?(gx*nY+gy):(gy*nX+gx);
-  const rv=Number(slice[idx]);
+  return rawToValue(slice[idx]);
+}
+function rawToValue(rawVal){
+  const {fill,scale,offset}=dataset;
+  const rv=Number(rawVal);
   // The exact-equality fill check can miss the sentinel due to float32/float64
   // rounding when the library reads the attribute, so also reject any
   // implausibly huge raw value defensively (the fill value here is the
@@ -574,23 +598,38 @@ function pixelPopupContent(latlng){
   const stepIndex=dayIndices[currentIndex];
   const v=rawValueAt(stepSlice(stepIndex),gy,gx);
   const valueText=Number.isFinite(v)?`${v.toFixed(2)} ${dataset.unit}`:'no data (fill value, negative, or below the 0.1 mm detection floor)';
-  return `<b>${dataset.label}</b><br>${valueText}<br><span style="color:#667085;font-size:12px">Grid row ${gy}, col ${gx} · ${frameTimeLabel(stepIndex)}<br>${latlng.lat.toFixed(4)}°N, ${latlng.lng.toFixed(4)}°E</span><br><button onclick="window.showSeriesAt(${latlng.lat},${latlng.lng})" style="margin-top:9px;width:100%;padding:8px;border:0;border-radius:8px;background:#1769aa;color:#fff;font-weight:700;cursor:pointer">📈 Plot this day</button>`;
+  return `<b>${dataset.label}</b><br>${valueText}<br><span style="color:#667085;font-size:12px">Grid row ${gy}, col ${gx} · ${frameTimeLabel(stepIndex)}<br>${latlng.lat.toFixed(4)}°N, ${latlng.lng.toFixed(4)}°E</span><br><button onclick="window.showSeriesAt(${latlng.lat},${latlng.lng})" style="margin-top:9px;width:100%;padding:8px;border:0;border-radius:8px;background:#1769aa;color:#fff;font-weight:700;cursor:pointer">📈 Plot selected day(s)</button>`;
 }
 map.on('click',e=>{L.popup({closeButton:true}).setLatLng(e.latlng).setContent(pixelPopupContent(e.latlng)).openOn(map)});
 
-function computeSeriesAt(lat,lng){
+// Reads a single grid cell of one time step without building a full 2D slice
+// (important for multi-day plots from lazily read NetCDF-3 files).
+function pointValueAt(stepIndex,gy,gx){
+  const s=dataset.steps[stepIndex],src=dataset.sources[s.srcIdx];
+  const {nX,nY,swap}=dataset;
+  const flat=s.localIndex*nY*nX+(swap?(gx*nY+gy):(gy*nX+gx));
+  const rv=src.isLazy?src.raw.valueAt(flat):src.raw[flat];
+  return rawToValue(rv);
+}
+function computeSeriesAt(lat,lng,stepIdxs){
   const pos=latlngToStep({lat,lng});
   if(!pos)return null;
   const{gy,gx}=pos;
-  const values=new Array(dayIndices.length),times=new Array(dayIndices.length);
-  for(let i=0;i<dayIndices.length;i++){
-    const stepIndex=dayIndices[i];
-    times[i]=dataset.steps[stepIndex].time;
-    values[i]=rawValueAt(stepSlice(stepIndex),gy,gx);
+  const values=new Array(stepIdxs.length),times=new Array(stepIdxs.length),dates=new Array(stepIdxs.length);
+  for(let i=0;i<stepIdxs.length;i++){
+    const st=dataset.steps[stepIdxs[i]];
+    times[i]=st.time;dates[i]=st.date;
+    values[i]=pointValueAt(stepIdxs[i],gy,gx);
   }
-  return{values,times};
+  return{values,times,dates};
 }
-function drawLineChart(canvas,labels,values){
+// mm/h rates are converted to mm per time step using the file's own time
+// resolution (hourly data: 1 mm/h × 1 h = 1 mm). Units that are already an
+// amount (e.g. "mm") are summed directly.
+function isRateUnit(u){return /\/\s*h\b|h-1|h\^-1|per\s*hour|mm\s*h/i.test(String(u||''))}
+function stepAmount(v){return Number.isFinite(v)?(isRateUnit(dataset.unit)?v*dataset.stepHours:v):0}
+
+function drawLineChart(canvas,labels,values,times=null){
   const dpr=window.devicePixelRatio||1;
   const rect=canvas.getBoundingClientRect();
   const W=Math.max(200,rect.width),H=Math.max(140,rect.height);
@@ -598,15 +637,15 @@ function drawLineChart(canvas,labels,values){
   const ctx=canvas.getContext('2d');
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,W,H);
-  const padL=50,padR=12,padT=12,padB=26,plotW=W-padL-padR,plotH=H-padT-padB;
+  const padL=50,padR=12,padT=18,padB=26,plotW=W-padL-padR,plotH=H-padT-padB;
   const finite=values.filter(Number.isFinite);
   if(!finite.length){
     ctx.fillStyle='#667085';ctx.font='13px system-ui';ctx.textAlign='center';
-    ctx.fillText('No data at this point.',W/2,H/2);
+    ctx.fillText('No data at this point for the selected day(s).',W/2,H/2);
     return;
   }
-  let vMin=Math.min(0,...finite),vMax=Math.max(...finite);
-  if(vMin===vMax){vMin-=1;vMax+=1}
+  let vMin=0,vMax=-Infinity;for(const v of finite)if(v>vMax)vMax=v;
+  if(vMin===vMax){vMax+=1}
   const n=values.length,xAt=i=>padL+plotW*(n>1?i/(n-1):0.5),yAt=v=>padT+plotH-plotH*(v-vMin)/(vMax-vMin);
   ctx.strokeStyle='#d8e2ec';ctx.lineWidth=1;
   ctx.beginPath();ctx.moveTo(padL,padT);ctx.lineTo(padL,padT+plotH);ctx.lineTo(padL+plotW,padT+plotH);ctx.stroke();
@@ -616,71 +655,218 @@ function drawLineChart(canvas,labels,values){
     ctx.fillText(val.toFixed(1),padL-6,y);
     ctx.strokeStyle='#eef2f6';ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+plotW,y);ctx.stroke();
   }
-  ctx.textAlign='center';ctx.textBaseline='top';
-  const ticks=Math.min(6,n);
+  // day separators (dashed) with the date written at the top
+  if(times&&n>1){
+    const dayStarts=[];for(let i=1;i<n;i++)if(utcDateKey(times[i])!==utcDateKey(times[i-1]))dayStarts.push(i);
+    const labelEvery=Math.max(1,Math.ceil(dayStarts.length/Math.max(1,Math.floor(plotW/70))));
+    ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='#b8c6d6';ctx.fillStyle='#475467';ctx.textAlign='left';ctx.textBaseline='top';ctx.font='10px system-ui';
+    dayStarts.forEach((i,k)=>{const x=(xAt(i-1)+xAt(i))/2;ctx.beginPath();ctx.moveTo(x,padT);ctx.lineTo(x,padT+plotH);ctx.stroke();if(k%labelEvery===0)ctx.fillText(utcDateKey(times[i]).slice(5),x+3,2)});
+    ctx.restore();
+  }
+  ctx.fillStyle='#667085';ctx.font='11px system-ui';ctx.textAlign='center';ctx.textBaseline='top';
+  const ticks=Math.min(Math.max(2,Math.floor(plotW/120)),n);
   for(let i=0;i<ticks;i++){
     const idx=Math.round(i*(n-1)/Math.max(1,ticks-1));
     ctx.fillText(labels[idx]||'',xAt(idx),padT+plotH+6);
   }
-  ctx.strokeStyle='#1769aa';ctx.lineWidth=2;ctx.beginPath();
+  // break the line at missing values and at gaps between non-consecutive days
+  const stepMs=(dataset?.stepHours||1)*3600000;
+  ctx.strokeStyle='#1769aa';ctx.lineWidth=n>300?1.2:2;ctx.beginPath();
   let started=false;
   for(let i=0;i<n;i++){
     const v=values[i];
     if(!Number.isFinite(v)){started=false;continue}
+    if(times&&i>0&&times[i]-times[i-1]>1.5*stepMs)started=false;
     const x=xAt(i),y=yAt(v);
     if(!started){ctx.moveTo(x,y);started=true}else ctx.lineTo(x,y);
   }
   ctx.stroke();
-  ctx.fillStyle='#0b4f82';
-  for(let i=0;i<n;i++){
-    const v=values[i];
-    if(!Number.isFinite(v))continue;
-    ctx.beginPath();ctx.arc(xAt(i),yAt(v),2.2,0,Math.PI*2);ctx.fill();
+  if(n<=400){
+    ctx.fillStyle='#0b4f82';
+    const r=n>150?1.4:2.2;
+    for(let i=0;i<n;i++){
+      const v=values[i];
+      if(!Number.isFinite(v))continue;
+      ctx.beginPath();ctx.arc(xAt(i),yAt(v),r,0,Math.PI*2);ctx.fill();
+    }
   }
 }
 function formatTimestampDMY(d){
   const p=x=>String(x).padStart(2,'0');
   return `${p(d.getUTCDate())}.${p(d.getUTCMonth()+1)}.${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
+
+// ─── selection of the day(s) used for the time-series plot ────────────────
+let plotDayLastClicked=-1;
+function populatePlotDays(){
+  const counts=new Map();for(const s of dataset.steps)counts.set(s.date,(counts.get(s.date)||0)+1);
+  const dates=[...counts.keys()].sort();
+  ui.plotDays.innerHTML='';
+  dates.forEach((d,i)=>{
+    const lab=document.createElement('label');
+    lab.style.cssText='display:flex;align-items:center;gap:8px;font-weight:400;margin:0;padding:3px 0;cursor:pointer';
+    const cb=document.createElement('input');cb.type='checkbox';cb.value=d;cb.checked=(i===0);cb.dataset.i=String(i);
+    cb.style.cssText='width:auto;margin:0';
+    cb.addEventListener('click',e=>{
+      if(e.shiftKey&&plotDayLastClicked>=0){
+        const boxes=plotDayBoxes(),a=Math.min(plotDayLastClicked,i),b=Math.max(plotDayLastClicked,i);
+        for(let k=a;k<=b;k++)boxes[k].checked=cb.checked;
+      }
+      plotDayLastClicked=i;updatePlotDaysInfo();
+    });
+    const wd=new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
+    const txt=document.createElement('span');txt.textContent=`${d} · ${wd}`;
+    const cnt=document.createElement('span');cnt.className='small';cnt.style.marginLeft='auto';cnt.textContent=`${counts.get(d)} steps`;
+    lab.append(cb,txt,cnt);ui.plotDays.appendChild(lab);
+  });
+  ui.plotDaysBtns.forEach(b=>b.disabled=false);
+  updatePlotDaysInfo();
+}
+function plotDayBoxes(){return [...ui.plotDays.querySelectorAll('input[type=checkbox]')]}
+function selectedPlotDates(){return plotDayBoxes().filter(c=>c.checked).map(c=>c.value).sort()}
+function setPlotDays(fn){plotDayBoxes().forEach(c=>c.checked=fn(c.value));updatePlotDaysInfo()}
+function updatePlotDaysInfo(){
+  if(!dataset){ui.plotDaysInfo.textContent='';return}
+  const sel=selectedPlotDates(),total=plotDayBoxes().length;
+  ui.plotDaysInfo.textContent=sel.length
+    ?`${sel.length} of ${total} day(s) selected${sel.length>1?` (${sel[0]} – ${sel.at(-1)})`:''}. Shift-click selects a range.`
+    :`No day ticked — the day currently shown on the map will be plotted.`;
+  updatePlzPlotBtn();
+}
+ui.plotDaysAll.addEventListener('click',()=>setPlotDays(()=>true));
+ui.plotDaysNone.addEventListener('click',()=>setPlotDays(()=>false));
+ui.plotDaysShown.addEventListener('click',()=>setPlotDays(d=>d===ui.day.value));
+
 let lastSeries=null;
-window.showSeriesAt=function(lat,lng){
-  if(!dayIndices.length)return;
+window.showSeriesAt=function(lat,lng,place=null){
+  if(!dataset)return;
   map.closePopup();
-  const series=computeSeriesAt(lat,lng);
-  if(!series){setStatus('That point is outside the loaded grid extent.','warn');return}
+  let dates=selectedPlotDates();
+  if(!dates.length&&ui.day.value)dates=[ui.day.value];
+  const dateSet=new Set(dates);
+  const stepIdxs=[];dataset.steps.forEach((s,i)=>{if(dateSet.has(s.date))stepIdxs.push(i)});
+  if(!stepIdxs.length){setStatus('No time steps for the selected day(s).','warn');return}
+  setBusy(true,'Computing time series…');
+  let series;
+  try{series=computeSeriesAt(lat,lng,stepIdxs)}finally{setBusy(false)}
+  if(!series){setStatus(place?`${place} lies outside the loaded grid extent.`:'That point is outside the loaded grid extent.','warn');return}
   const labels=series.times.map(t=>formatTimestampDMY(t));
-  lastSeries={labels,values:series.values,times:series.times,lat,lng};
+  const daySums=new Map(dates.map(d=>[d,0]));
+  series.values.forEach((v,i)=>daySums.set(series.dates[i],daySums.get(series.dates[i])+stepAmount(v)));
+  const totalSum=[...daySums.values()].reduce((a,b)=>a+b,0);
+  const dayLabel=dates.length===1?dates[0]:`${dates[0]} – ${dates.at(-1)} (${dates.length} days)`;
+  lastSeries={labels,values:series.values,times:series.times,lat,lng,place,dates,daySums,totalSum,dayLabel};
   ui.chartCard.style.display='';
-  ui.chartTitle.textContent=`${dataset.label} · time series at ${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`;
-  const dailySum=series.values.reduce((s,v)=>s+(Number.isFinite(v)?v:0),0);
-  lastSeries.dailySum=dailySum;
-  ui.chartSubtitle.textContent=`${series.values.length} time steps this day · ${dataset.unit} (hourly rate; numerically equal to mm fallen that hour) · Daily sum: ${dailySum.toFixed(1)} mm`;
-  drawLineChart(ui.chartCanvas,labels,series.values);
+  ui.chartTitle.textContent=place
+    ?`${dataset.label} · ${place} (${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E) · ${dayLabel}`
+    :`${dataset.label} · ${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E · ${dayLabel}`;
+  const rateNote=isRateUnit(dataset.unit)?`${dataset.unit} (rate × ${+dataset.stepHours.toFixed(4)} h time step = mm per step)`:dataset.unit;
+  let sumText=dates.length===1?`Daily sum: ${totalSum.toFixed(1)} mm`:`Total: ${totalSum.toFixed(1)} mm`;
+  if(dates.length>1){
+    if(dates.length<=10)sumText+=' · Daily sums: '+dates.map(d=>`${d.slice(5)} ${daySums.get(d).toFixed(1)}`).join(', ');
+    else{const [dMax,vMax]=[...daySums.entries()].reduce((m,e)=>e[1]>m[1]?e:m);sumText+=` · Wettest day: ${dMax} (${vMax.toFixed(1)} mm)`}
+  }
+  ui.chartSubtitle.textContent=`${series.values.length} time steps · ${rateNote} · ${sumText}`;
+  drawLineChart(ui.chartCanvas,labels,series.values,series.times);
   ui.chartCard.scrollIntoView({behavior:'smooth',block:'nearest'});
-  setStatus(`Time series ready: ${series.values.length} time steps.`,'ok');
+  setStatus(`Time series ready: ${series.values.length} time steps over ${dates.length} day(s).`,'ok');
 };
 ui.chartCloseBtn.addEventListener('click',()=>{ui.chartCard.style.display='none';lastSeries=null});
 function exportSeriesCsv(){
   if(!lastSeries)return;
-  const{values,times,lat,lng,dailySum}=lastSeries;
-  const rows=[['index','date_utc',`value_${dataset.unit.replace(/[^a-z0-9]+/gi,'_')}`]];
+  const{values,times,lat,lng,place,dates,daySums,totalSum}=lastSeries;
+  const rows=[['index','date_utc',`value_${dataset.unit.replace(/[^a-z0-9]+/gi,'_')}`,'amount_mm']];
   for(let i=0;i<values.length;i++){
-    const ts=formatTimestampDMY(times[i]);
     const v=Number.isFinite(values[i])?values[i]:'';
-    rows.push([i+1,ts,v]);
+    const amt=Number.isFinite(values[i])?+stepAmount(values[i]).toFixed(4):'';
+    rows.push([i+1,formatTimestampDMY(times[i]),v,amt]);
   }
-  const csv=[`# parameter;${dataset.label}`,`# unit;${dataset.unit}`,`# latitude;${lat.toFixed(5)}`,`# longitude;${lng.toFixed(5)}`,
-    `# daily_sum_mm;${Number.isFinite(dailySum)?dailySum.toFixed(2):''}`,
+  const csv=[`# parameter;${dataset.label}`,`# unit;${dataset.unit}`,...(place?[`# locality;${place.replace(/[;\r\n]/g,' ')}`]:[]),`# latitude;${lat.toFixed(5)}`,`# longitude;${lng.toFixed(5)}`,
+    `# time_step_hours;${+dataset.stepHours.toFixed(4)}`,
+    `# days;${dates.join(',')}`,
+    ...dates.map(d=>`# daily_sum_mm;${d};${daySums.get(d).toFixed(2)}`),
+    `# total_sum_mm;${totalSum.toFixed(2)}`,
     ...rows.map(r=>r.map(c=>{const s=String(c);return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';'))].join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
-  a.href=url;a.download=`${dataset.label.replace(/[^a-z0-9]+/gi,'_')}_${lat.toFixed(3)}N_${lng.toFixed(3)}E_${ui.day.value}.csv`;
+  const placePart=place?place.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/gi,'_').replace(/^_|_$/g,'')+'_':'';
+  const datePart=dates.length===1?dates[0]:`${dates[0]}_to_${dates.at(-1)}`;
+  a.href=url;a.download=`${dataset.label.replace(/[^a-z0-9]+/gi,'_')}_${placePart}${lat.toFixed(3)}N_${lng.toFixed(3)}E_${datePart}.csv`;
   document.body.appendChild(a);a.click();document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
 ui.chartExportBtn.addEventListener('click',exportSeriesCsv);
-window.addEventListener('resize',()=>{if(lastSeries&&ui.chartCard.style.display!=='none')drawLineChart(ui.chartCanvas,lastSeries.labels,lastSeries.values)});
+
+// ─── locality / postcode (PLZ) selection for the time-series plot ─────────
+// Uses the public swisstopo SearchServer (geo.admin.ch). "zipcode" returns
+// Swiss postcodes (PLZ), "gg25" returns municipalities. Only the typed text
+// is sent; no precipitation data leaves the browser.
+let plzPlaces=[],selectedPlace=null,plzMarker=null,plzSearchSeq=0,plzDebounce=null;
+const escHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stripTags=s=>{const d=document.createElement('div');d.innerHTML=String(s||'');return (d.textContent||'').replace(/\s+/g,' ').trim()};
+function updatePlzPlotBtn(){ui.plzPlot.disabled=!(selectedPlace&&dataset)}
+async function searchPlaces(query){
+  const q=String(query||'').trim();
+  if(q.length<2){plzPlaces=[];renderPlaceOptions('Enter at least 2 characters…');return}
+  const seq=++plzSearchSeq;
+  const origins=/^\d+$/.test(q)?'zipcode':'zipcode,gg25';
+  const url=`https://api3.geo.admin.ch/rest/services/api/SearchServer?type=locations&origins=${origins}&limit=20&sr=4326&searchText=${encodeURIComponent(q)}`;
+  ui.plzInfo.textContent='Searching…';
+  try{
+    const res=await fetch(url);
+    if(!res.ok)throw new Error(`HTTP ${res.status}`);
+    const json=await res.json();
+    if(seq!==plzSearchSeq)return; // a newer search has started meanwhile
+    const seen=new Set();
+    plzPlaces=(json.results||[]).map(r=>{
+      const a=r.attrs||{};
+      const lat=Number(a.lat),lon=Number(a.lon);
+      const label=stripTags(a.label);
+      const kind=a.origin==='zipcode'?'PLZ':a.origin==='gg25'?'Municipality':a.origin||'';
+      return{label,kind,lat,lon};
+    }).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.label&&!seen.has(p.kind+p.label)&&seen.add(p.kind+p.label));
+    renderPlaceOptions(plzPlaces.length?null:`No locality found for "${q}".`);
+    ui.plzInfo.textContent=plzPlaces.length?`${plzPlaces.length} match(es) · source: swisstopo search (geo.admin.ch)`:'No match. Try a 4-digit PLZ or a municipality name.';
+  }catch(e){
+    if(seq!==plzSearchSeq)return;
+    console.error(e);
+    plzPlaces=[];renderPlaceOptions('Search failed');
+    ui.plzInfo.textContent=`Locality search failed (${e?.message||e}). Check the internet connection — you can still click the map to plot any point.`;
+  }
+}
+function renderPlaceOptions(emptyText){
+  ui.plzResults.innerHTML='';
+  if(!plzPlaces.length){
+    ui.plzResults.add(new Option(emptyText||'No results'));
+    ui.plzResults.disabled=true;selectPlace(null);return;
+  }
+  plzPlaces.forEach((p,i)=>ui.plzResults.add(new Option(`${p.label}${p.kind?' · '+p.kind:''}`,String(i))));
+  ui.plzResults.disabled=false;ui.plzResults.value='0';
+  selectPlace(plzPlaces[0]);
+}
+function selectPlace(p){
+  selectedPlace=p||null;
+  if(plzMarker){map.removeLayer(plzMarker);plzMarker=null}
+  if(selectedPlace){
+    plzMarker=L.circleMarker([p.lat,p.lon],{radius:7,color:'#fff',weight:2,fillColor:'#d62d28',fillOpacity:1}).addTo(map)
+      .bindTooltip(escHtml(p.label),{direction:'top',offset:[0,-6]});
+    plzMarker.on('click',e=>{L.DomEvent.stopPropagation(e);plotSelectedPlace()});
+    map.panTo([p.lat,p.lon]);
+  }
+  updatePlzPlotBtn();
+}
+function plotSelectedPlace(){
+  if(!selectedPlace)return;
+  if(!dataset){setStatus('Load a netCDF file first, then plot the locality.','warn');return}
+  window.showSeriesAt(selectedPlace.lat,selectedPlace.lon,selectedPlace.label);
+}
+ui.plzInput.addEventListener('input',()=>{clearTimeout(plzDebounce);plzDebounce=setTimeout(()=>searchPlaces(ui.plzInput.value),350)});
+ui.plzInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(plzDebounce);searchPlaces(ui.plzInput.value)}});
+ui.plzSearch.addEventListener('click',()=>{clearTimeout(plzDebounce);searchPlaces(ui.plzInput.value)});
+ui.plzResults.addEventListener('change',()=>selectPlace(plzPlaces[Number(ui.plzResults.value)]));
+ui.plzPlot.addEventListener('click',plotSelectedPlace);
+window.addEventListener('resize',()=>{if(lastSeries&&ui.chartCard.style.display!=='none')drawLineChart(ui.chartCanvas,lastSeries.labels,lastSeries.values,lastSeries.times)});
 
 // ─── file loading ────────────────────────────────────────────────────────
 async function loadFiles(fileList){
@@ -700,6 +886,7 @@ async function loadFiles(fileList){
     ui.progress.style.width='100%';
     dataset=buildDataset(decoded);
     populateDaySelect();
+    populatePlotDays();
     ui.meta.innerHTML=`<b>${files.length} file(s) loaded</b><br>Parameter: <b>${dataset.label}</b><br>Grid: ${dataset.nX} × ${dataset.nY} (${dataset.projection})<br>Days found: <b>${[...new Set(dataset.steps.map(s=>s.date))].length}</b>, total time steps: <b>${dataset.steps.length}</b>`;
     setStatus(`Loaded ${dataset.steps.length} time steps across ${[...new Set(dataset.steps.map(s=>s.date))].length} day(s). Pick a day and click "Show this day".`,'ok');
   }catch(e){
