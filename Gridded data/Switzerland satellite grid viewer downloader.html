@@ -1,0 +1,859 @@
+<!--
+MIT License
+
+Copyright (c) 2026 G. Rigo and Gridded Data Downloader contributors
+SPDX-License-Identifier: MIT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The MIT licence applies to this page's own HTML/CSS/JS only. Data and map
+content are not covered by this software licence. See the licence and
+attribution section in the page footer.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="license" content="MIT">
+<title>Swiss satellite grid – viewer &amp; downloader (MSG, 2004–present)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23fff59d'/%3E%3Cstop offset='60%25' stop-color='%23ffb300'/%3E%3Cstop offset='100%25' stop-color='%23e85d04'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg stroke='%23f9a825' stroke-width='4' stroke-linecap='round'%3E%3Cline x1='32' y1='2' x2='32' y2='12'/%3E%3Cline x1='32' y1='52' x2='32' y2='62'/%3E%3Cline x1='2' y1='32' x2='12' y2='32'/%3E%3Cline x1='52' y1='32' x2='62' y2='32'/%3E%3Cline x1='10' y1='10' x2='17' y2='17'/%3E%3Cline x1='47' y1='47' x2='54' y2='54'/%3E%3Cline x1='54' y1='10' x2='47' y2='17'/%3E%3Cline x1='17' y1='47' x2='10' y2='54'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='16' fill='url(%23g)' stroke='%23e85d04' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+:root{--bg:#fdf8f0;--card:#fff;--ink:#2a2116;--muted:#8a7a63;--line:#ecdfc6;--accent:#e08a1e;--accent2:#b3660f;--soft:#fdf1de;--soft2:#fbe6c8;--ok:#147a4b;--warn:#9a6700;--err:#b42318;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:18px clamp(16px,4vw,44px);background:linear-gradient(120deg,#b3660f,#f5a623);color:#fff;display:flex;align-items:center;gap:16px}
+header .logo{width:54px;height:54px;flex:none;border-radius:15px;box-shadow:0 4px 12px rgba(0,0,0,.2)}header h1{margin:0 0 4px;font-size:clamp(22px,3vw,32px)}header p{margin:0;opacity:.92}
+.tabs{max-width:1550px;margin:16px auto 0;padding:0 clamp(12px,3vw,34px);display:flex;gap:8px}
+.tab{width:auto;padding:10px 20px;border-radius:10px 10px 0 0;border:1px solid var(--line);border-bottom:0;background:var(--soft);color:#8a4b0f;font-weight:700;cursor:pointer;font:inherit;font-weight:700}
+.tab.active{background:var(--card);color:var(--ink);box-shadow:0 -3px 0 var(--accent) inset}
+.tab:hover:not(.active){background:var(--soft2)}
+main{padding:0 clamp(12px,3vw,34px) 28px;max-width:1550px;margin:auto}
+.panel{border-top:1px solid var(--line);padding-top:18px}.panel[hidden]{display:none}
+.layout{display:grid;grid-template-columns:minmax(320px,410px) 1fr;gap:18px}@media(max-width:950px){.layout{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 5px 20px rgba(60,40,10,.06)}.controls{padding:18px}.controls h2{font-size:17px;margin:0 0 14px}
+.field{margin:0 0 14px}.field label{display:block;font-weight:650;margin-bottom:6px}
+select,input,button{width:100%;font:inherit;border-radius:9px;border:1px solid #ddc9a3;background:#fff;padding:10px 11px;color:var(--ink)}
+button{border:0;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}button:hover{background:var(--accent2)}button:disabled{opacity:.5;cursor:not-allowed}
+.secondary{background:var(--soft);color:#8a4b0f;border:1px solid #eed8b3}.secondary:hover{background:var(--soft2)}
+.btn-auto{width:auto;padding:6px 12px;font-size:13px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.status{margin-top:14px;padding:10px 11px;border-radius:9px;background:var(--soft);color:#4a3c26;min-height:43px;white-space:pre-wrap}.status.ok{background:#ecfdf3;color:var(--ok)}.status.warn{background:#fffaeb;color:var(--warn)}.status.err{background:#fef3f2;color:var(--err)}
+.meta{font-size:13px;color:var(--muted);margin-top:12px;overflow-wrap:anywhere}.hint{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin-top:16px;padding-top:13px}.small{font-size:12px;color:var(--muted)}
+.search-results{margin-top:8px}.search-results[hidden]{display:none}.place-marker{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.timeline{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:11px;background:#fffaf0}.timehead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:5px}.timehead strong{font-size:18px}.timehead span{font-size:12px;color:var(--muted)}
+input[type=range]{padding:0;border:0;background:transparent;accent-color:var(--accent)}
+.mapcard{overflow:hidden;position:relative}.maptop{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 15px;border-bottom:1px solid var(--line)}.maptop strong{font-size:16px}.maptop span{font-size:13px;color:var(--muted);text-align:right}
+#map{height:min(75vh,800px);min-height:540px;background:#fdf3df}
+.legend{position:relative;background:#fbfdff;border-bottom:1px solid var(--line);padding:12px 16px 14px;font-size:12.5px}.legend-title{font-weight:700;margin-bottom:8px}.bar{height:14px;border-radius:4px;margin-bottom:6px;background:linear-gradient(90deg,#0b1a3a,#2a4d8f,#3f8f8f,#6eb496,#f2c94c,#f2994a,#eb5757,#ffd666,#fff)}.ticks{display:flex;justify-content:space-between;color:#475467}
+.loader{display:none;position:absolute;z-index:1000;inset:0;background:rgba(255,255,255,.72);align-items:center;justify-content:center;text-align:center;padding:30px;font-size:16px;font-weight:700}.loader.on{display:flex}
+.progress{height:7px;border-radius:999px;background:#f1e2c2;overflow:hidden;margin-top:9px}.progress>div{height:100%;width:0;background:var(--accent);transition:width .15s}
+.src-tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:700;font-family:var(--mono)}
+.src-archive{background:#ecfdf3;color:#147a4b;border:1px solid #bbf7d0}.src-last{background:#fff4e5;color:#b3660f;border:1px solid #fed7aa}
+/* downloader */
+.dl-layout{display:grid;grid-template-columns:minmax(320px,410px) 1fr;gap:18px}@media(max-width:950px){.dl-layout{grid-template-columns:1fr}}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #ddc9a3;border-radius:9px;overflow:hidden;margin-bottom:8px}
+.seg button{border-radius:0;background:#fff;color:var(--muted);border-right:1px solid #ddc9a3;padding:9px 6px;font-size:13px}.seg button:last-child{border-right:0}
+.seg button.active{background:var(--accent);color:#fff}.seg button:hover:not(.active){background:var(--soft)}
+.sec-label{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
+.param-groups{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fffdf8}
+.pgroup{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent2);margin:8px 2px 4px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.pcard{border:2px solid var(--line);border-radius:8px;padding:7px 9px;cursor:pointer;background:#fff;user-select:none}
+.pcard:hover{border-color:var(--accent)}.pcard.sel{border-color:var(--accent);background:var(--soft);box-shadow:0 0 0 3px rgba(224,138,30,.15)}
+.pcode{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent2)}.pdesc{font-size:10.5px;color:var(--muted);line-height:1.3}
+.ygrid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;max-height:190px;overflow:auto}
+.ychip{padding:6px 2px;text-align:center;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-family:var(--mono);font-size:12px;background:#fff;user-select:none}
+.ychip:hover{border-color:var(--accent)}.ychip.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.ychip.na{opacity:.3;cursor:not-allowed}
+.actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}@media(max-width:700px){.stats{grid-template-columns:1fr 1fr}}
+.stat{padding:12px 14px}.stat b{display:block;font-size:26px;color:var(--accent2);line-height:1.1}.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.rhead{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap}
+.rhead .actions{margin:0}
+.fbar{display:flex;gap:8px;padding:10px 15px;border-bottom:1px solid var(--line);flex-wrap:wrap}.fbar input{flex:2;min-width:180px;width:auto;padding:7px 10px;font-size:13px}.fbar select{flex:1;min-width:130px;width:auto;padding:7px 10px;font-size:13px}
+.twrap{overflow:auto;max-height:55vh}
+table{width:100%;border-collapse:collapse;font-size:12.5px}thead{position:sticky;top:0;background:#fffaf0;z-index:5}
+th{padding:9px 12px;text-align:left;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+tbody tr:hover td{background:#fffaf0}tbody tr{cursor:pointer}
+td.fn{font-family:var(--mono);font-size:11px;max-width:340px;overflow:hidden;text-overflow:ellipsis}
+.pbadge{font-family:var(--mono);font-size:11px;background:var(--soft);color:var(--accent2);border:1px solid #eed8b3;border-radius:5px;padding:1px 7px}
+td input[type=checkbox],th input[type=checkbox]{width:15px;height:15px;padding:0;accent-color:var(--accent)}
+.mini{width:auto;padding:4px 9px;font-size:11.5px;border-radius:6px;margin-left:4px}
+.empty{padding:44px 20px;text-align:center;color:var(--muted)}
+.queue{margin-top:16px;overflow:hidden}.qhead{display:flex;justify-content:space-between;align-items:center;padding:11px 15px;background:var(--accent);color:#fff;gap:8px;flex-wrap:wrap}
+.qhead button{width:auto;padding:6px 12px;font-size:13px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35)}
+.qlist{max-height:220px;overflow:auto}.qitem{display:flex;align-items:center;gap:10px;padding:7px 15px;border-bottom:1px solid var(--line);font-size:12px}
+.qitem .fn{flex:1;font-family:var(--mono);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qitem button{width:auto;background:none;color:var(--muted);padding:2px 6px}.qitem button:hover{color:var(--err);background:#fef3f2}
+.qitem.active{background:var(--soft2)}
+.qfoot{display:flex;justify-content:space-between;align-items:center;padding:10px 15px;background:#fffaf0;font-size:12px;color:var(--muted);gap:14px}
+.qfoot .progress{width:180px;margin:0}
+.toast{position:fixed;bottom:22px;right:22px;background:var(--ink);color:#fff;padding:11px 16px;border-radius:9px;font-size:13px;font-weight:600;z-index:3000;transform:translateY(100px);opacity:0;transition:all .3s;max-width:340px}
+.toast.show{transform:none;opacity:1}.toast.ok{border-left:4px solid #22c55e}.toast.err{border-left:4px solid #ef4444}
+footer{max-width:1550px;margin:0 auto 28px;padding:0 clamp(12px,3vw,34px);font-size:13px;color:var(--muted)}footer .license-box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}footer a{color:var(--accent2)}footer details{margin-top:10px}footer summary{cursor:pointer;font-weight:700;color:#5a4626}footer pre{white-space:pre-wrap;font:12px/1.4 var(--mono);background:#fbf4e6;border:1px solid var(--line);border-radius:8px;padding:12px;max-height:300px;overflow:auto}
+.banner{max-width:1550px;margin:14px auto 0;padding:0 clamp(12px,3vw,34px)}.banner .box{background:#fff6e0;border:1px solid #f1d99a;border-radius:10px;padding:10px 14px;font-size:13px;color:#7a5a10}
+</style>
+</head>
+<body>
+<header>
+<img class="logo" src="data:image/jpeg;base64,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" alt="Stylized satellite graphic">
+<div><h1>Swiss satellite grid – viewer &amp; downloader</h1><p>MSG-derived climate grids (radiation, clouds, …) · WGS84 · Archive 2004–present + recent monthly items (last ~14 months)</p></div>
+</header>
+<div class="banner"><div class="box">Data source: <code>ch.meteoschweiz.ogd-satellite-derived-grid</code>. Read live from the STAC API: the <b>archive</b> item (<code>ch</code> / <code>archive-ch</code>) plus every <b>monthly</b> item (<code>YYYYMM-ch</code>, e.g. “CH at 11.2026”). Daily items (<code>YYYYMMDD-ch</code>) are ignored. <span id="catSummary"></span></div></div>
+
+<nav class="tabs" role="tablist">
+<button class="tab active" id="tabViewer" role="tab" aria-selected="true" data-tab="viewer">🗺 Viewer</button>
+<button class="tab" id="tabDownload" role="tab" aria-selected="false" data-tab="download">⬇ Download</button>
+</nav>
+
+<main>
+<!-- ═════════════ VIEWER ═════════════ -->
+<div class="panel" id="panelViewer">
+<div class="layout">
+<section class="card controls">
+<h2>Select data</h2>
+<div class="field"><label for="paramSelect">1. Parameter</label><select id="paramSelect" disabled><option>Loading catalogue…</option></select></div>
+<div class="field"><label for="yearSelect">2. Year</label><select id="yearSelect" disabled></select></div>
+<div class="field"><label for="fileSelect">3. Period / file</label><select id="fileSelect" disabled></select><div class="small" id="fileHint" style="margin-top:4px"></div></div>
+<button id="loadBtn" disabled>Load and show on map</button>
+<div class="row" style="margin-top:9px">
+<button class="secondary" id="saveNcBtn" disabled>⬇ Save .nc file</button>
+<button class="secondary" id="refreshBtn">↻ Refresh catalogue</button>
+</div>
+<div class="status" id="status">Fetching the list of available parameters and periods…</div>
+<div class="progress"><div id="progressBar"></div></div>
+<div class="small" style="font-weight:700;color:var(--ink);margin-top:14px">4. Playback</div>
+<div class="timeline" id="timelineBox" style="display:none">
+<div class="timehead"><strong id="timeLabel">–</strong><span id="frameLabel">–</span></div>
+<input type="range" id="timeSlider" min="0" max="0" value="0" disabled>
+<div class="row" style="margin-top:10px">
+<button class="secondary" id="prevBtn" disabled>◀ Prev</button>
+<button class="secondary" id="nextBtn" disabled>Next ▶</button>
+</div>
+<div class="row" style="margin-top:9px">
+<button id="playBtn" disabled>▶ Play</button>
+<select id="speedSelect"><option value="1500">Speed: 1.5 s/frame</option><option value="700" selected>Speed: 0.7 s/frame</option><option value="350">Speed: 0.35 s/frame</option><option value="120">Speed: 0.12 s/frame</option></select>
+</div>
+</div>
+<div class="meta" id="fileMeta"></div>
+<div class="field" style="margin-top:18px"><label for="placeSearch">5. Find a place or postcode</label><div class="row"><input id="placeSearch" type="search" autocomplete="postal-code" placeholder="e.g. Bern or 4051"><button id="placeSearchBtn" class="secondary" type="button">Search</button></div><select id="placeResults" class="search-results" aria-label="Search results" hidden></select><div class="small">Searches Swiss places, postcodes and addresses using the official geo.admin.ch location service.</div></div>
+<div class="hint">Click anywhere on the map to read the grid value under the cursor and plot all time steps of the loaded file at that point.<br><br>The colour scale auto-adjusts to the min/max of the loaded file, using the variable's own units and fill-value/scale/offset metadata.</div>
+</section>
+<section class="card mapcard">
+<div class="maptop"><strong id="mapTitle">No data loaded</strong><span id="mapSubtitle"></span></div>
+<div class="legend"><div class="legend-title" id="legendTitle">Value</div><div class="bar"></div><div class="ticks" id="legendTicks"><span>min</span><span></span><span></span><span></span><span>max</span></div></div>
+<div id="map"></div>
+<div class="loader" id="loader"></div>
+</section>
+</div>
+<section class="card" id="chartCard" style="display:none;margin-top:16px;padding:16px">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px">
+<strong id="chartTitle">Time series</strong>
+<div style="display:flex;gap:8px">
+<button class="secondary btn-auto" id="chartExportBtn">⬇ Export CSV</button>
+<button class="secondary btn-auto" id="chartCloseBtn">✕ Close</button>
+</div>
+</div>
+<div class="small" id="chartSubtitle" style="margin-bottom:8px"></div>
+<canvas id="chartCanvas" style="width:100%;height:260px;display:block"></canvas>
+</section>
+</div>
+
+<!-- ═════════════ DOWNLOAD ═════════════ -->
+<div class="panel" id="panelDownload" hidden>
+<div class="dl-layout">
+<section class="card controls">
+<h2>Choose files</h2>
+<div class="sec-label" style="margin-top:0">📁 Source</div>
+<div class="seg" id="srcSeg">
+<button data-src="archive" class="active">Archive</button>
+<button data-src="last">Recent months</button>
+<button data-src="both">Both</button>
+</div>
+<div class="small" id="srcHint">Archive files from 2004. Hourly = one file per month, daily/monthly/yearly = one file per year.</div>
+<div class="sec-label">🌡 Parameters <span style="color:var(--err);font-size:10px">min. 1</span></div>
+<input id="paramFilter" type="search" placeholder="Filter parameters, e.g. sis or cloud" style="padding:7px 10px;font-size:13px;margin-bottom:6px">
+<div class="param-groups" id="paramGroups"><div class="empty">Loading catalogue…</div></div>
+<div class="actions"><button class="secondary btn-auto" id="pNone">Clear parameters</button></div>
+<div id="yearBlock">
+<div class="sec-label">📅 Years <span style="color:var(--err);font-size:10px">min. 1</span></div>
+<div class="ygrid" id="yearGrid"></div>
+<div class="actions">
+<button class="secondary btn-auto" id="yAll">All</button>
+<button class="secondary btn-auto" id="yNone">None</button>
+<button class="secondary btn-auto" id="yTen">Last 10 yrs</button>
+</div>
+</div>
+<button id="showFilesBtn" style="margin-top:16px">🔍 Show matching files</button>
+<div class="hint">Please think before downloading whether you really need all the selected data. Files are downloaded one after the other straight from data.geo.admin.ch.</div>
+</section>
+
+<section>
+<div class="stats">
+<div class="card stat"><b id="stTotal">–</b><span>Files found</span></div>
+<div class="card stat"><b id="stShown">–</b><span>Shown</span></div>
+<div class="card stat"><b id="stSel">0</b><span>Selected</span></div>
+<div class="card stat"><b id="stParams">–</b><span>Parameters</span></div>
+</div>
+<div class="card" style="overflow:hidden">
+<div class="rhead"><strong>Search results</strong>
+<div class="actions">
+<button class="secondary btn-auto" id="rAll">Select all</button>
+<button class="secondary btn-auto" id="rNone">None</button>
+<button class="btn-auto" id="addQueueBtn" disabled>+ Add to queue</button>
+</div></div>
+<div class="fbar">
+<input id="fName" type="search" placeholder="Filter filename…">
+<select id="fParam"><option value="">All parameters</option></select>
+<select id="fYear"><option value="">All years</option></select>
+<select id="fSort"><option value="date">Sort: date</option><option value="name">Sort: name</option><option value="param">Sort: parameter</option></select>
+</div>
+<div class="twrap">
+<table><thead><tr><th><input type="checkbox" id="chkAll"></th><th>Filename</th><th>Parameter</th><th>Source</th><th>Start</th><th>End</th><th></th></tr></thead><tbody id="tBody"></tbody></table>
+<div id="tState"><div class="empty"><b>No files listed yet</b><br>Select parameters (and years), then click “Show matching files”.</div></div>
+</div>
+</div>
+<div class="card queue">
+<div class="qhead"><strong>⬇ Download queue <span id="qCount">(0)</span></strong>
+<div style="display:flex;gap:8px"><button id="dlAllBtn" disabled>⬇ Download all</button><button id="qClear">Clear</button></div></div>
+<div class="qlist" id="qList"><div class="empty" style="padding:18px">Queue empty – select files and add them to the queue.</div></div>
+<div class="qfoot"><span id="qInfo">0 files in queue</span><span id="qProg"></span><div class="progress"><div id="qBar"></div></div></div>
+</div>
+</section>
+</div>
+</div>
+</main>
+
+<footer>
+<div class="license-box">
+<b>Data:</b> © MeteoSwiss – Open Government Data, licence <a href="https://opendatadocs.meteoswiss.ch/general/terms-of-use" target="_blank" rel="noopener">CC BY 4.0</a>. When redistributing or reproducing the data (including downloaded files), the attribution <q>Source: MeteoSwiss</q> is required.
+Fetched live from the <a href="https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-satellite-derived-grid" target="_blank" rel="noopener">FSDI STAC API</a>, collection <code>ch.meteoschweiz.ogd-satellite-derived-grid</code>.
+<br><b>Map:</b> © <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener">swisstopo</a>.
+<br><b>Software:</b> this page's own code is open source under the <a href="https://opensource.org/license/MIT" target="_blank" rel="noopener">MIT License</a> (see header comment).
+<details><summary>Open-source components of this page</summary>
+<pre>Leaflet 1.9.4 — BSD-2-Clause — https://leafletjs.com
+jsfive 0.3.10 — see LICENSE.txt — https://github.com/usnistgov/jsfive/blob/master/LICENSE.txt
+pako 2.1.0 — MIT — https://github.com/nodeca/pako
+This page's own HTML/CSS/JS — MIT, see header comment.</pre>
+</details>
+</div>
+</footer>
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script type="module">
+// ═════════════════════════════ Config ═════════════════════════════
+const BASE_API='https://data.geo.admin.ch/api/stac/v1';
+const COLLECTION='ch.meteoschweiz.ogd-satellite-derived-grid';
+const COLL_URL=`${BASE_API}/collections/${COLLECTION}`;
+const ARCHIVE_ITEM_IDS=['ch','archive-ch'];          // the archive item has used both ids
+const MONTHLY_ITEM_RE=/^(\d{4})(\d{2})-ch$/;          // "CH at MM.YYYY" items, e.g. 202609-ch
+// daily items (YYYYMMDD-ch) are deliberately ignored
+const RES_LABEL={h:'Hourly',d:'Daily',m:'Monthly',y:'Yearly',i:'Instantaneous'};
+const MIN_YEAR=2004;
+const MONTH_NAMES=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+const PARAMETER_CATALOG=[
+ ['msg.alb','Surface albedo (ALB)','Albedo'],
+ ['msg.sis','Surface incoming solar radiation (SIS)','Solar radiation'],
+ ['msg.sis-no-horizon','SIS without terrain/shadow correction','Solar radiation'],
+ ['msg.siscf','Clear-sky surface incoming solar radiation (SISCF)','Solar radiation'],
+ ['msg.siscf-no-horizon','SISCF without terrain/shadow correction','Solar radiation'],
+ ['msg.sisdif','Diffuse surface incoming solar radiation (SISDIF)','Solar radiation'],
+ ['msg.sisdif-no-horizon','SISDIF without terrain/shadow correction','Solar radiation'],
+ ['msg.sisdir','Direct surface incoming solar radiation (SISDIR)','Solar radiation'],
+ ['msg.sisdir-no-horizon','SISDIR without terrain/shadow correction','Solar radiation'],
+ ['msg.sisdircf','Clear-sky direct solar radiation (SISDIRCF)','Solar radiation'],
+ ['msg.sisdircf-no-horizon','SISDIRCF without terrain/shadow correction','Solar radiation'],
+ ['msg.sisdni','Direct normal radiation (SISDNI)','Solar radiation'],
+ ['msg.sisdni-no-horizon','SISDNI without terrain/shadow correction','Solar radiation'],
+ ['msg.ki','Cloud index (KI)','Solar radiation'],
+ ['msg.sdl','Surface downward longwave radiation (SDL)','Longwave radiation'],
+ ['msg.sol','Surface outgoing longwave radiation (SOL)','Longwave radiation'],
+ ['msg.nsr','Net shortwave radiation (NSR)','Radiation budget'],
+ ['msg.nlr','Net longwave radiation (NLR)','Radiation budget'],
+ ['msg.srb','Surface radiation budget (SRB)','Radiation budget'],
+ ['msg.bb_em','Broad-band emissivity (BB_EM)','Radiation budget'],
+ ['msg.lst-pmw','Land surface temperature from PMW (LST-PMW)','Land surface temperature'],
+ ['msg.cmask','Cloud mask (CMASK)','Clouds'],
+ ['msg.cfc','Cloud fractional cover (CFC)','Clouds'],
+ ['msg.cth','Cloud top height (CTH)','Clouds'],
+ ['msg.ctt','Cloud top temperature (CTT)','Clouds'],
+ ['msg.pcfc','Probability cloud fractional cover (PCFC)','Cloud ancillary'],
+ ['msg.cmaskscore','Cloud mask score (CMASKSCORE)','Cloud ancillary'],
+ ['msg.saa','Solar azimuth angle (SAA)','Cloud ancillary'],
+ ['msg.sza','Solar zenith angle (SZA)','Cloud ancillary'],
+ ['msg.ir','Infrared brightness temperature (IR)','Cloud ancillary'],
+ ['msg.vis','Visible radiance (VIS)','Cloud ancillary'],
+ ['msg.scan_time','Meteosat scan time (SCAN_TIME)','Cloud ancillary'],
+];
+const FAMILY_INFO=new Map(PARAMETER_CATALOG.map(([f,desc,group])=>[f,{desc,group}]));
+const FAMILY_ALIASES={'msg.cmaskscores':'msg.cmaskscore','msg.lst_pmw':'msg.lst-pmw'};
+const GROUP_ORDER=['Solar radiation','Albedo','Longwave radiation','Radiation budget','Clouds','Land surface temperature','Cloud ancillary','Other'];
+
+// ═════════════════════════════ Small helpers ═════════════════════════════
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastTimer=null;
+function toast(msg,kind='ok'){const t=$('toast');t.textContent=msg;t.className=`toast ${kind} show`;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200)}
+function parseTS14(ts){if(!ts||ts.length<8)return null;const d=new Date(Date.UTC(+ts.slice(0,4),+ts.slice(4,6)-1,+ts.slice(6,8),+(ts.slice(8,10)||0),+(ts.slice(10,12)||0),+(ts.slice(12,14)||0)));return isNaN(d)?null:d}
+const fmtDate=d=>d?`${String(d.getUTCDate()).padStart(2,'0')}.${String(d.getUTCMonth()+1).padStart(2,'0')}.${d.getUTCFullYear()}`:'–';
+async function fetchJson(url){const r=await fetch(url,{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok){const e=new Error(`HTTP ${r.status} for ${url}`);e.status=r.status;throw e}return r.json()}
+async function mapLimit(list,limit,fn){const out=new Array(list.length);let i=0;await Promise.all(Array.from({length:Math.min(limit,list.length)},async()=>{while(i<list.length){const k=i++;out[k]=await fn(list[k],k)}}));return out}
+
+// ═════════════════════════════ Catalogue (shared) ═════════════════════════════
+// Every .nc asset becomes one entry:
+// {uid, code, family, res, source:'archive'|'last', itemId, filename, href, start, end, startYear, startMonth}
+let catalog=[],byCode=new Map(),byUid=new Map();
+
+function canonicalFamily(f){
+  f=f.toLowerCase();
+  if(!f.startsWith('msg.')&&FAMILY_INFO.has('msg.'+f))f='msg.'+f;
+  return FAMILY_ALIASES[f]||f;
+}
+// Filenames look like
+//   ogd-satellite-derived-grid-archive.msg.sis.h_ch02.lonlat_20080701000000_20080731230000.nc
+//   ogd-satellite-derived-grid-last.msg.sis.h_ch02.lonlat_20260901000000_20260930230000.nc
+// The parser is tolerant: grid/tile part optional, one or two timestamps, underscores inside the
+// parameter code (bb_em, scan_time) are handled by backtracking.
+const FILE_RE=/-(archive|last)\.(.+?)_(?:[a-z0-9.\-]+_)?(\d{14})(?:_(\d{14}))?\.nc$/i;
+function parseAsset(key,asset,itemId,itemSource){
+  const raw=decodeURIComponent(String(asset?.href||key||'')).split(/[?#]/)[0];
+  let filename=raw.split('/').pop();
+  if(!/\.nc$/i.test(filename)){filename=String(key||'').split('/').pop();if(!/\.nc$/i.test(filename))return null}
+  let m=FILE_RE.exec(filename),source,rawCode,ts1,ts2;
+  if(m){[,source,rawCode,ts1,ts2]=m;source=source.toLowerCase()}
+  else{
+    const f=/(msg\..+?)_(?:[a-z0-9.\-]+_)?(\d{14})(?:_(\d{14}))?\.nc$/i.exec(filename);
+    if(!f)return null;
+    [,rawCode,ts1,ts2]=f;source=itemSource;
+  }
+  rawCode=rawCode.toLowerCase();
+  let family=rawCode,res='i';
+  const rm=/^(.*)\.(h|d|m|y)$/.exec(rawCode);
+  if(rm){family=rm[1];res=rm[2]}
+  family=canonicalFamily(family);
+  const code=res==='i'?family+'.i':family+'.'+res;
+  const start=parseTS14(ts1),end=parseTS14(ts2||ts1);
+  if(!start)return null;
+  return{uid:asset?.href||filename,code,family,res,source,itemId,filename,href:asset?.href||'',start,end,
+    startYear:start.getUTCFullYear(),startMonth:start.getUTCMonth()+1};
+}
+function paramInfo(code){
+  const fam=code.replace(/\.(h|d|m|y|i)$/,'');
+  const res=code.slice(-1);
+  const fi=FAMILY_INFO.get(fam);
+  return{desc:fi?.desc||fam,group:fi?.group||'Other',res,resLabel:RES_LABEL[res]||''};
+}
+function entryLabel(e){
+  const s=e.start,en=e.end||e.start;
+  const sameMonth=s.getUTCFullYear()===en.getUTCFullYear()&&s.getUTCMonth()===en.getUTCMonth();
+  const wholeYear=s.getUTCFullYear()===en.getUTCFullYear()&&s.getUTCMonth()===0&&en.getUTCMonth()===11;
+  let p;
+  if(sameMonth&&(en-s)>20*86400000)p=`${MONTH_NAMES[s.getUTCMonth()]} ${s.getUTCFullYear()}`;
+  else if(wholeYear)p=`${s.getUTCFullYear()} (full year)`;
+  else if(+s===+en)p=fmtDate(s);
+  else p=`${fmtDate(s)} – ${fmtDate(en)}`;
+  return `${p} · ${e.source==='archive'?'archive':'recent ('+e.itemId+')'}`;
+}
+
+let catalogLoading=false;
+async function loadCatalog(){
+  if(catalogLoading)return;catalogLoading=true;
+  viewerCatalogLoading();
+  try{
+    // 1) walk the item list (pagination) and keep archive + monthly items
+    const keep=new Map();                  // id -> feature (may or may not carry assets)
+    let next=`${COLL_URL}/items?limit=100`,pages=0;
+    while(next&&pages<60){
+      setStatus(`Reading item list… page ${pages+1}`);
+      const data=await fetchJson(next);
+      for(const f of data.features||[]){
+        if(ARCHIVE_ITEM_IDS.includes(f.id)||MONTHLY_ITEM_RE.test(f.id))keep.set(f.id,f);
+      }
+      next=(data.links||[]).find(l=>l.rel==='next')?.href||null;pages++;
+    }
+    // 2) make sure the archive item is there even if the list skipped it
+    if(!ARCHIVE_ITEM_IDS.some(id=>keep.has(id))){
+      for(const id of ARCHIVE_ITEM_IDS){
+        try{keep.set(id,await fetchJson(`${COLL_URL}/items/${id}`));break}catch(e){if(e.status!==404)console.warn(e)}
+      }
+    }
+    // 3) fetch full item JSON where the list did not include the assets
+    const ids=[...keep.keys()];
+    let done=0;
+    await mapLimit(ids,4,async id=>{
+      const f=keep.get(id);
+      if(!f.assets||!Object.keys(f.assets).length){
+        try{keep.set(id,await fetchJson(`${COLL_URL}/items/${id}`))}catch(e){console.warn('item failed',id,e)}
+      }
+      done++;setStatus(`Reading items… ${done}/${ids.length}`);ui.progress.style.width=`${Math.round(done/ids.length*100)}%`;
+    });
+    // 4) parse assets
+    const seen=new Set(),list=[];
+    for(const [id,f] of keep){
+      const itemSource=ARCHIVE_ITEM_IDS.includes(id)?'archive':'last';
+      for(const [key,asset] of Object.entries(f.assets||{})){
+        const e=parseAsset(key,asset,id,itemSource);
+        if(!e||!e.href||seen.has(e.uid))continue;
+        seen.add(e.uid);list.push(e);
+      }
+    }
+    if(!list.length)throw new Error('No recognisable .nc grid assets were found in the archive or monthly items.');
+    catalog=list.sort((a,b)=>a.start-b.start);
+    byCode=new Map();byUid=new Map();
+    for(const e of catalog){if(!byCode.has(e.code))byCode.set(e.code,[]);byCode.get(e.code).push(e);byUid.set(e.uid,e)}
+    const nMonthly=ids.filter(id=>MONTHLY_ITEM_RE.test(id)).length;
+    const nLast=catalog.filter(e=>e.source==='last').length;
+    const months=ids.filter(id=>MONTHLY_ITEM_RE.test(id)).sort();
+    const span=months.length?` (${months[0].replace(MONTHLY_ITEM_RE,'$2.$1')} – ${months.at(-1).replace(MONTHLY_ITEM_RE,'$2.$1')})`:'';
+    $('catSummary').textContent=`Loaded: ${byCode.size} parameters, ${catalog.length.toLocaleString('en-GB')} files – ${nMonthly} monthly items${span} with ${nLast} files.`;
+    viewerCatalogReady();
+    dlCatalogReady();
+    setStatus(`Catalogue loaded: ${byCode.size} parameters, ${catalog.length} files (archive + ${nMonthly} monthly items${span}).`,'ok');
+  }catch(e){
+    console.error(e);
+    setStatus(`Could not load the catalogue: ${e?.message||e}`,'err');
+    ui.param.innerHTML='<option>Catalogue unavailable</option>';
+    $('paramGroups').innerHTML='<div class="empty">Catalogue unavailable – try “Refresh catalogue” in the Viewer tab.</div>';
+  }finally{
+    catalogLoading=false;ui.refresh.disabled=false;
+    setTimeout(()=>{if(!loading)ui.progress.style.width='0%'},600);
+  }
+}
+
+// ═════════════════════════════ Tabs ═════════════════════════════
+function showTab(name){
+  for(const b of document.querySelectorAll('.tab')){const on=b.dataset.tab===name;b.classList.toggle('active',on);b.setAttribute('aria-selected',on)}
+  $('panelViewer').hidden=name!=='viewer';$('panelDownload').hidden=name!=='download';
+  if(name==='viewer')setTimeout(()=>map.invalidateSize(),50);
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+
+// ═════════════════════════════ VIEWER ═════════════════════════════
+const ui={param:$('paramSelect'),year:$('yearSelect'),fileSel:$('fileSelect'),fileHint:$('fileHint'),placeSearch:$('placeSearch'),placeSearchBtn:$('placeSearchBtn'),placeResults:$('placeResults'),load:$('loadBtn'),saveNc:$('saveNcBtn'),refresh:$('refreshBtn'),status:$('status'),progress:$('progressBar'),timelineBox:$('timelineBox'),slider:$('timeSlider'),play:$('playBtn'),prev:$('prevBtn'),next:$('nextBtn'),speed:$('speedSelect'),time:$('timeLabel'),frame:$('frameLabel'),meta:$('fileMeta'),loader:$('loader'),title:$('mapTitle'),subtitle:$('mapSubtitle'),legendTitle:$('legendTitle'),legendTicks:$('legendTicks'),chartCard:$('chartCard'),chartTitle:$('chartTitle'),chartSubtitle:$('chartSubtitle'),chartCanvas:$('chartCanvas'),chartCloseBtn:$('chartCloseBtn'),chartExportBtn:$('chartExportBtn')};
+
+const map=L.map('map',{preferCanvas:true}).setView([46.8,8.25],7);
+L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',{maxZoom:18,attribution:'&copy; <a href="https://www.swisstopo.admin.ch/">swisstopo</a> · Data: MeteoSwiss'}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+
+function setStatus(t,k=''){ui.status.textContent=t;ui.status.className='status '+k}
+function setBusy(on,text='Processing data…'){ui.loader.textContent=text;ui.loader.classList.toggle('on',on);ui.load.disabled=on||!selectedEntry();ui.refresh.disabled=on}
+function loadScript(src){return new Promise((resolve,reject)=>{const old=document.querySelector(`script[data-src="${src}"]`);if(old){if(old.dataset.loaded==='1')return resolve();old.addEventListener('load',resolve,{once:true});old.addEventListener('error',reject,{once:true});return}const el=document.createElement('script');el.src=src;el.async=true;el.dataset.src=src;el.onload=()=>{el.dataset.loaded='1';resolve()};el.onerror=()=>reject(new Error('Library could not be loaded: '+src));document.head.appendChild(el)})}
+
+// ── place search ──
+let placeMarker=null,placeSearchController=null;
+function plainText(v){const b=document.createElement('div');b.innerHTML=String(v??'');return(b.textContent||'').replace(/\s+/g,' ').trim()}
+function selectPlace(result){
+  const a=result?.attrs||{},lat=Number(a.lat),lon=Number(a.lon);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)){setStatus('The selected search result has no usable coordinates.','err');return}
+  const label=plainText(a.label||a.detail||'Selected location');
+  const z=Number(a.zoomlevel),zoom=Number.isFinite(z)&&z>=8&&z<=18?z:13;
+  if(placeMarker)map.removeLayer(placeMarker);
+  placeMarker=L.circleMarker([lat,lon],{radius:8,weight:3,color:'#fff',fillColor:'#e08a1e',fillOpacity:1,className:'place-marker'}).addTo(map).bindPopup(`<strong>${esc(label)}</strong>`);
+  map.setView([lat,lon],zoom,{animate:true});placeMarker.openPopup();
+}
+async function searchPlaces(){
+  const q=ui.placeSearch.value.trim();
+  if(q.length<2){setStatus('Enter at least two characters or a Swiss postcode.','warn');ui.placeResults.hidden=true;return}
+  placeSearchController?.abort();placeSearchController=new AbortController();
+  ui.placeSearchBtn.disabled=true;ui.placeResults.hidden=true;
+  try{
+    const url=new URL('https://api3.geo.admin.ch/rest/services/ech/SearchServer');
+    url.searchParams.set('searchText',q);url.searchParams.set('type','locations');url.searchParams.set('sr','2056');url.searchParams.set('lang','en');url.searchParams.set('limit','12');
+    const r=await fetch(url,{signal:placeSearchController.signal,headers:{Accept:'application/json'}});
+    if(!r.ok)throw new Error(`Location service returned HTTP ${r.status}.`);
+    const results=((await r.json()).results||[]).filter(x=>Number.isFinite(Number(x?.attrs?.lat))&&Number.isFinite(Number(x?.attrs?.lon)));
+    if(!results.length){setStatus(`No Swiss place or postcode found for "${q}".`,'warn');return}
+    ui.placeResults.innerHTML='';
+    results.forEach((x,i)=>{const a=x.attrs||{},label=plainText(a.label||a.detail||`Result ${i+1}`),detail=plainText(a.detail||'');ui.placeResults.add(new Option(detail&&detail.toLowerCase()!==label.toLowerCase()?`${label} — ${detail}`:label,String(i)))});
+    ui.placeResults._geo=results;ui.placeResults.hidden=false;ui.placeResults.selectedIndex=0;selectPlace(results[0]);
+  }catch(e){if(e?.name!=='AbortError')setStatus(`Place search failed: ${e?.message||e}`,'err')}
+  finally{ui.placeSearchBtn.disabled=false}
+}
+ui.placeSearchBtn.addEventListener('click',searchPlaces);
+ui.placeSearch.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchPlaces()}});
+ui.placeResults.addEventListener('change',()=>{const s=(ui.placeResults._geo||[])[Number(ui.placeResults.value)];if(s)selectPlace(s)});
+
+// ── jsfive / HDF5 helpers ──
+function attrsObj(node){const o={};for(const [k,v] of Object.entries(node?.attrs||{})){let x=v?.value??v;if(ArrayBuffer.isView(x))x=x.length===1?x[0]:Array.from(x);if(Array.isArray(x)&&x.length===1)x=x[0];if(typeof x==='string')x=x.replace(/\0/g,'').trim();o[k]=x}return o}
+function children(node){try{const keys=typeof node?.keys==='function'?Array.from(node.keys()):Array.isArray(node?.keys)?node.keys:Array.from(node?.keys||[]);return keys.map(k=>[k,node.get(k)])}catch{return[]}}
+function shapeOf(node){try{const s=typeof node?.shape==='function'?node.shape():node?.shape;if(Array.isArray(s))return s.map(Number);if(ArrayBuffer.isView(s))return Array.from(s,Number)}catch{}return null}
+function findDatasets(root){const out=[],seen=new Set();function walk(n,path,depth=0){if(!n||depth>12||seen.has(n))return;seen.add(n);for(const [k,c] of children(n)){const p=(path+'/'+k).replace(/\/+/g,'/'),s=shapeOf(c),type=String(c?.type||c?.constructor?.name||'').toLowerCase();if(s?.length||type.includes('dataset'))out.push({node:c,path:p,shape:s});else walk(c,p,depth+1)}}walk(root,'');return out}
+async function valueOf(node){let raw=node.value;if(raw?.then)raw=await raw;if(raw&&typeof raw==='object'&&'value'in raw&&raw.value!==raw)raw=raw.value;if(Array.isArray(raw)&&Array.isArray(raw[0]))raw=raw.flat();return raw}
+const baseName=p=>p.split('/').pop().toLowerCase();
+function parseCfTime(unitsStr,values){
+  const m=/^(seconds|second|minutes|minute|hours|hour|days|day)\s+since\s+(.+)$/i.exec(String(unitsStr||'').trim());
+  if(!m)return null;
+  const scaleMs={second:1e3,seconds:1e3,minute:6e4,minutes:6e4,hour:36e5,hours:36e5,day:864e5,days:864e5}[m[1].toLowerCase()];
+  let s=m[2].trim().replace(' ','T');if(!/[zZ]|[+-]\d\d:?\d\d$/.test(s))s+='Z';
+  const epoch=Date.parse(s);if(!Number.isFinite(epoch))return null;
+  return Array.from(values,v=>new Date(epoch+Number(v)*scaleMs));
+}
+
+async function decodeFile(buffer,name){
+  await loadScript('https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js');
+  await loadScript('https://cdn.jsdelivr.net/npm/jsfive@0.3.10/dist/browser/hdf5.js');
+  const H5=window.hdf5;if(!H5?.File)throw new Error('jsfive could not be initialized.');
+  const f=new H5.File(buffer,String(name||'satellite.nc'));
+  const all=findDatasets(f);if(!all.length)throw new Error('No datasets were found in this NetCDF4/HDF5 file.');
+  const isCoordName=n=>/^(time|lat|latitude|lon|longitude|x|y|rotated_pole|crs|lambert_azimuthal_equal_area|record)$/i.test(n)||/bnds?$|bounds?$/i.test(n);
+  const timeVar=all.find(d=>/^time$/i.test(baseName(d.path))&&d.shape?.length===1);
+  const latVar=all.find(d=>/^(lat|latitude|y)$/i.test(baseName(d.path))&&d.shape?.length===1);
+  const lonVar=all.find(d=>/^(lon|longitude|x)$/i.test(baseName(d.path))&&d.shape?.length===1);
+  const cands=all.filter(d=>!isCoordName(baseName(d.path))&&d.shape?.length>=2).sort((a,b)=>b.shape.reduce((p,c)=>p*c,1)-a.shape.reduce((p,c)=>p*c,1));
+  if(!cands.length)throw new Error('No suitable data variable (2D/3D, non-coordinate) was found in the file.');
+  const dataDs=cands[0],shape=dataDs.shape;
+  const raw=await valueOf(dataDs.node),totalExpected=shape.reduce((p,c)=>p*c,1);
+  if(!raw||raw.length<totalExpected)throw new Error(`Variable ${dataDs.path} is incomplete (expected ${totalExpected} values, got ${raw?.length??0}).`);
+  const latVals=latVar?await valueOf(latVar.node):null,lonVals=lonVar?await valueOf(lonVar.node):null;
+  const timeValsRaw=timeVar?await valueOf(timeVar.node):null,timeAttrs=timeVar?attrsObj(timeVar.node):{};
+  const times=(timeValsRaw&&timeAttrs.units)?parseCfTime(timeAttrs.units,timeValsRaw):null;
+  if(!latVals||!lonVals)throw new Error('Latitude/longitude coordinate variables could not be identified in the file.');
+  const nLat=latVals.length,nLon=lonVals.length,nTime=totalExpected/(nLat*nLon);
+  if(!Number.isInteger(nTime))throw new Error(`Data variable shape [${shape.join(',')}] does not divide evenly into ${nLat} lat × ${nLon} lon steps.`);
+  const attrs=attrsObj(dataDs.node);
+  const scale=Number.isFinite(Number(attrs.scale_factor))?Number(attrs.scale_factor):1;
+  const offset=Number.isFinite(Number(attrs.add_offset))?Number(attrs.add_offset):0;
+  const fillRaw=attrs._FillValue??attrs.missing_value,fill=fillRaw!==undefined?Number(fillRaw):NaN;
+  const unit=attrs.units||attrs.unit||'',longName=attrs.long_name||attrs.standard_name||'';
+  const latAscending=latVals[0]<latVals[nLat-1],lonAscending=lonVals[0]<lonVals[nLon-1];
+  // pixel-edge bounds (coordinates are cell centres)
+  const dLat=nLat>1?Math.abs(latVals[nLat-1]-latVals[0])/(nLat-1):0,dLon=nLon>1?Math.abs(lonVals[nLon-1]-lonVals[0])/(nLon-1):0;
+  const latMin=Math.min(latVals[0],latVals[nLat-1])-dLat/2,latMax=Math.max(latVals[0],latVals[nLat-1])+dLat/2;
+  const lonMin=Math.min(lonVals[0],lonVals[nLon-1])-dLon/2,lonMax=Math.max(lonVals[0],lonVals[nLon-1])+dLon/2;
+  const stride=Math.max(1,Math.floor(raw.length/2000000));
+  let gMin=Infinity,gMax=-Infinity;
+  for(let i=0;i<raw.length;i+=stride){const rv=Number(raw[i]);if(!Number.isFinite(rv)||rv===-32767||(Number.isFinite(fill)&&rv===fill))continue;const v=rv*scale+offset;if(v<gMin)gMin=v;if(v>gMax)gMax=v}
+  if(!Number.isFinite(gMin)){gMin=0;gMax=1}
+  return{raw,nTime,nLat,nLon,latAscending,lonAscending,latMin,latMax,lonMin,lonMax,scale,offset,fill,unit,longName,globalMin:gMin,globalMax:gMax,times:times||Array.from({length:nTime},()=>null),dataPath:dataDs.path,shape,name};
+}
+
+// ── colour ramp ──
+const COLOR_STOPS=[[11,26,58],[42,77,143],[63,143,143],[110,180,150],[242,201,76],[242,153,74],[235,87,87],[255,214,102],[255,255,255]];
+function colorFor(v,gMin,gMax){if(!Number.isFinite(v))return[0,0,0,0];const t=Math.min(1,Math.max(0,(v-gMin)/((gMax-gMin)||1)));const seg=(COLOR_STOPS.length-1)*t,i=Math.min(COLOR_STOPS.length-2,Math.floor(seg)),tt=seg-i,a=COLOR_STOPS[i],b=COLOR_STOPS[i+1];return[a[0]+(b[0]-a[0])*tt,a[1]+(b[1]-a[1])*tt,a[2]+(b[2]-a[2])*tt,215].map(Math.round)}
+function updateLegend(){ui.legendTitle.textContent=[file.longName,file.unit&&`[${file.unit}]`].filter(Boolean).join(' ')||'Value';const ticks=ui.legendTicks.children;for(let i=0;i<ticks.length;i++){const v=file.globalMin+(file.globalMax-file.globalMin)*i/(ticks.length-1);ticks[i].textContent=Number.isFinite(v)?v.toFixed(Math.abs(v)>=100?0:1):''}}
+
+let file=null,overlay=null,currentIndex=0,timer=null,loading=false;
+function frameSlice(index){const{raw,nLat,nLon}=file,s=index*nLat*nLon;return raw.subarray?raw.subarray(s,s+nLat*nLon):raw.slice(s,s+nLat*nLon)}
+function valueAt(slice,row,col){const{nLon,nLat,latAscending,lonAscending}=file;const r=latAscending?row:(nLat-1-row),c=lonAscending?col:(nLon-1-col);const raw=Number(slice[r*nLon+c]);if(!Number.isFinite(raw)||raw===-32767||(Number.isFinite(file.fill)&&raw===file.fill))return NaN;return raw*file.scale+file.offset}
+function renderFrame(index){
+  const{nLat,nLon,latMin,latMax,lonMin,lonMax,globalMin,globalMax}=file,slice=frameSlice(index);
+  const canvas=document.createElement('canvas');canvas.width=nLon;canvas.height=nLat;
+  const ctx=canvas.getContext('2d'),img=ctx.createImageData(nLon,nLat);
+  let min=Infinity,max=-Infinity,valid=0;
+  for(let outRow=0;outRow<nLat;outRow++){const gridRow=nLat-1-outRow;for(let col=0;col<nLon;col++){const v=valueAt(slice,gridRow,col),di=(outRow*nLon+col)*4;if(Number.isFinite(v)){if(v<min)min=v;if(v>max)max=v;valid++}const c=colorFor(v,globalMin,globalMax);img.data[di]=c[0];img.data[di+1]=c[1];img.data[di+2]=c[2];img.data[di+3]=c[3]}}
+  ctx.putImageData(img,0,0);
+  return{url:canvas.toDataURL('image/png'),bounds:[[latMin,lonMin],[latMax,lonMax]],min,max,valid};
+}
+function frameTimeLabel(i){const t=file.times[i];return t?new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(t)+' UTC':`Frame ${i+1}`}
+function showFrame(index,{fit=false}={}){
+  if(!file||loading)return;
+  currentIndex=(index+file.nTime)%file.nTime;ui.slider.value=String(currentIndex);
+  try{
+    const d=renderFrame(currentIndex);
+    if(overlay){overlay.setUrl(d.url);overlay.setBounds(d.bounds)}else overlay=L.imageOverlay(d.url,d.bounds,{opacity:.82,interactive:false}).addTo(map);
+    if(fit)map.fitBounds(d.bounds,{padding:[15,15]});
+    ui.time.textContent=frameTimeLabel(currentIndex);
+    ui.frame.textContent=`Frame ${currentIndex+1} of ${file.nTime}`;
+    ui.title.textContent=`${file.code} · ${frameTimeLabel(currentIndex)}`;
+    ui.subtitle.textContent=`${file.nLon} × ${file.nLat} grid · ${file.source==='archive'?'archive':'recent item '+file.itemId}`;
+    ui.meta.innerHTML=`<b>${esc(file.name)}</b> <span class="src-tag src-${file.source}">${file.source==='archive'?'archive':'recent · '+esc(file.itemId)}</span><br>Variable: <code>${esc(file.dataPath)}</code>, shape [${file.shape.join(', ')}]${file.longName?'<br>'+esc(file.longName):''}<br>Value range this frame: ${Number.isFinite(d.min)?d.min.toFixed(1):'–'} to ${Number.isFinite(d.max)?d.max.toFixed(1):'–'} ${esc(file.unit)} · ${d.valid.toLocaleString('en-GB')} valid cells`;
+    if(!timer)setStatus(`Frame ${currentIndex+1}/${file.nTime}: ${frameTimeLabel(currentIndex)}.`,'ok');
+  }catch(e){console.error(e);setStatus(`Frame could not be rendered: ${e?.message||e}`,'err');stopAnimation()}
+}
+
+function latlngToGrid(ll){const{latMin,latMax,lonMin,lonMax,nLat,nLon}=file;if(ll.lat<latMin||ll.lat>latMax||ll.lng<lonMin||ll.lng>lonMax)return null;const row=Math.min(nLat-1,Math.max(0,Math.floor((latMax-ll.lat)/(latMax-latMin)*nLat)));const col=Math.min(nLon-1,Math.max(0,Math.floor((ll.lng-lonMin)/(lonMax-lonMin)*nLon)));return{gridRow:nLat-1-row,col}}
+function pixelPopupContent(ll){
+  if(!file)return'No file loaded yet.';
+  const pos=latlngToGrid(ll);if(!pos)return'Outside the loaded grid extent.';
+  const v=valueAt(frameSlice(currentIndex),pos.gridRow,pos.col);
+  const vt=Number.isFinite(v)?`${v.toFixed(1)} ${esc(file.unit)}`:'no data (fill value)';
+  return `<b>${esc(file.code)}</b><br>${vt}<br><span style="color:#8a7a63;font-size:12px">Grid row ${pos.gridRow}, col ${pos.col} · ${frameTimeLabel(currentIndex)}<br>${ll.lat.toFixed(4)}°N, ${ll.lng.toFixed(4)}°E</span><br><button onclick="window.showSeriesAt(${ll.lat},${ll.lng})" style="margin-top:9px;width:100%;padding:8px;border:0;border-radius:8px;background:#e08a1e;color:#fff;font-weight:700;cursor:pointer">📈 Plot all frames at this point</button>`;
+}
+map.on('click',e=>{L.popup({closeButton:true}).setLatLng(e.latlng).setContent(pixelPopupContent(e.latlng)).openOn(map)});
+
+// ── time series ──
+function computeSeriesAt(lat,lng){const pos=latlngToGrid({lat,lng});if(!pos)return null;const v=new Array(file.nTime);for(let i=0;i<file.nTime;i++)v[i]=valueAt(frameSlice(i),pos.gridRow,pos.col);return v}
+function drawLineChart(canvas,labels,values){
+  const dpr=window.devicePixelRatio||1,rect=canvas.getBoundingClientRect(),W=Math.max(200,rect.width),H=Math.max(140,rect.height);
+  canvas.width=W*dpr;canvas.height=H*dpr;const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const padL=50,padR=12,padT=12,padB=26,plotW=W-padL-padR,plotH=H-padT-padB,finite=values.filter(Number.isFinite);
+  if(!finite.length){ctx.fillStyle='#8a7a63';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText('No data at this point.',W/2,H/2);return}
+  let vMin=Infinity,vMax=-Infinity;for(const v of finite){if(v<vMin)vMin=v;if(v>vMax)vMax=v}if(vMin===vMax){vMin-=1;vMax+=1}
+  const n=values.length,xAt=i=>padL+plotW*(n>1?i/(n-1):.5),yAt=v=>padT+plotH-plotH*(v-vMin)/(vMax-vMin);
+  ctx.strokeStyle='#ecdfc6';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(padL,padT);ctx.lineTo(padL,padT+plotH);ctx.lineTo(padL+plotW,padT+plotH);ctx.stroke();
+  ctx.fillStyle='#8a7a63';ctx.font='11px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';
+  for(let i=0;i<=4;i++){const val=vMin+(vMax-vMin)*i/4,y=padT+plotH-plotH*i/4;ctx.fillText(val.toFixed(1),padL-6,y);ctx.strokeStyle='#fbf4e6';ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+plotW,y);ctx.stroke()}
+  ctx.textAlign='center';ctx.textBaseline='top';const ticks=Math.min(6,n);
+  for(let i=0;i<ticks;i++){const idx=Math.round(i*(n-1)/Math.max(1,ticks-1));ctx.fillText(labels[idx]||'',xAt(idx),padT+plotH+6)}
+  ctx.strokeStyle='#e08a1e';ctx.lineWidth=2;ctx.beginPath();let started=false;
+  for(let i=0;i<n;i++){const v=values[i];if(!Number.isFinite(v)){started=false;continue}const x=xAt(i),y=yAt(v);if(!started){ctx.moveTo(x,y);started=true}else ctx.lineTo(x,y)}
+  ctx.stroke();if(n<=800){ctx.fillStyle='#b3660f';for(let i=0;i<n;i++){const v=values[i];if(!Number.isFinite(v))continue;ctx.beginPath();ctx.arc(xAt(i),yAt(v),2.2,0,Math.PI*2);ctx.fill()}}
+}
+let lastSeries=null;
+window.showSeriesAt=function(lat,lng){
+  if(!file)return;const values=computeSeriesAt(lat,lng);
+  if(!values){setStatus('That point is outside the loaded grid extent.','warn');return}
+  const isHourly=file.times.length>1&&file.times[0]&&file.times[1]&&(file.times[1]-file.times[0])<20*36e5;
+  const fmt=new Intl.DateTimeFormat('en-GB',isHourly?{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}:{day:'2-digit',month:'short',year:'2-digit',timeZone:'UTC'});
+  const labels=file.times.map((t,i)=>t?fmt.format(t):`#${i+1}`);
+  lastSeries={labels,values,times:file.times,code:file.code,unit:file.unit,lat,lng};
+  ui.chartTitle.textContent=`${file.code} · time series at ${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E`;
+  ui.chartSubtitle.textContent=`${file.nTime} time steps in ${file.name} (single-pixel value, no interpolation), ${file.unit}`;
+  ui.chartCard.style.display='';drawLineChart(ui.chartCanvas,labels,values);
+  ui.chartCard.scrollIntoView({behavior:'smooth',block:'nearest'});map.closePopup();
+};
+ui.chartCloseBtn.addEventListener('click',()=>{ui.chartCard.style.display='none';lastSeries=null});
+function fmtDMYHM(d){if(!d)return'';const p=n=>String(n).padStart(2,'0');return `${p(d.getUTCDate())}.${p(d.getUTCMonth()+1)}.${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`}
+function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},4000)}
+ui.chartExportBtn.addEventListener('click',()=>{
+  if(!lastSeries)return;const{values,times,code,unit,lat,lng}=lastSeries;
+  const rows=[['index','date_utc',`value_${(unit||'value').replace(/[^a-z0-9]+/gi,'_')}`]];
+  values.forEach((v,i)=>rows.push([i+1,fmtDMYHM(times[i]),Number.isFinite(v)?v:'']));
+  const csv=[`# parameter;${code}`,`# unit;${unit||''}`,`# latitude;${lat.toFixed(5)}`,`# longitude;${lng.toFixed(5)}`,'# source;MeteoSwiss',...rows.map(r=>r.map(c=>{const s=String(c);return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';'))].join('\r\n');
+  downloadBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),`${code}_${lat.toFixed(3)}N_${lng.toFixed(3)}E_timeseries.csv`);
+});
+window.addEventListener('resize',()=>{if(lastSeries&&ui.chartCard.style.display!=='none')drawLineChart(ui.chartCanvas,lastSeries.labels,lastSeries.values)});
+
+function stopAnimation(){if(timer){clearInterval(timer);timer=null}ui.play.textContent='▶ Play'}
+function toggleAnimation(){if(timer){stopAnimation();showFrame(currentIndex);return}if(!file)return;ui.play.textContent='⏸ Pause';timer=setInterval(()=>{if(!loading)showFrame(currentIndex+1)},Number(ui.speed.value))}
+
+// ── viewer selection (parameter → year → file) ──
+function selectedEntry(){return byUid.get(ui.fileSel.value)||null}
+function viewerCatalogLoading(){ui.param.disabled=ui.year.disabled=ui.fileSel.disabled=ui.load.disabled=ui.refresh.disabled=true;ui.param.innerHTML='<option>Loading catalogue…</option>';setStatus('Fetching the STAC catalogue (archive + monthly items)…')}
+function viewerCatalogReady(){
+  const prev=ui.param.value;
+  ui.param.innerHTML='';
+  const groups=new Map();
+  for(const code of [...byCode.keys()].sort()){const pi=paramInfo(code);if(!groups.has(pi.group))groups.set(pi.group,[]);groups.get(pi.group).push(code)}
+  for(const g of GROUP_ORDER.filter(g=>groups.has(g)).concat([...groups.keys()].filter(g=>!GROUP_ORDER.includes(g)))){
+    const og=document.createElement('optgroup');og.label=g;
+    for(const code of groups.get(g)){const pi=paramInfo(code),list=byCode.get(code),nl=list.filter(e=>e.source==='last').length;og.appendChild(new Option(`${code} · ${pi.resLabel} – ${pi.desc}${nl?'':' (archive only)'}`,code))}
+    ui.param.appendChild(og);
+  }
+  ui.param.value=byCode.has(prev)?prev:(byCode.has('msg.sis.m')?'msg.sis.m':[...byCode.keys()][0]);
+  ui.param.disabled=false;
+  updateYearOptions();
+}
+function updateYearOptions(keepYear){
+  const list=byCode.get(ui.param.value)||[],years=new Set(list.map(e=>e.startYear)),now=new Date().getUTCFullYear();
+  const prev=keepYear??Number(ui.year.value);
+  ui.year.innerHTML='';
+  for(let y=Math.max(now,...years);y>=MIN_YEAR;y--){const o=new Option(String(y),String(y));if(!years.has(y))o.disabled=true;ui.year.add(o)}
+  ui.year.value=years.has(prev)?String(prev):String([...ui.year.options].find(o=>!o.disabled)?.value||'');
+  ui.year.disabled=!years.size;
+  updateFileOptions();
+}
+function updateFileOptions(keepUid){
+  const y=Number(ui.year.value),list=(byCode.get(ui.param.value)||[]).filter(e=>e.startYear===y).sort((a,b)=>(a.start-b.start)||(a.source==='archive'?-1:1));
+  const prev=keepUid??ui.fileSel.value;
+  ui.fileSel.innerHTML='';
+  for(const e of list)ui.fileSel.add(new Option(entryLabel(e),e.uid));
+  if(list.some(e=>e.uid===prev))ui.fileSel.value=prev;
+  else if(list.length)ui.fileSel.value=list.at(-1).uid;      // newest period by default
+  ui.fileSel.disabled=!list.length;
+  const nA=list.filter(e=>e.source==='archive').length,nL=list.length-nA;
+  ui.fileHint.textContent=list.length?`${list.length} file(s) in ${y}: ${nA} from the archive${nL?`, ${nL} from recent monthly items`:''}.`:'';
+  ui.load.disabled=!selectedEntry()||loading;ui.saveNc.disabled=!selectedEntry();
+}
+ui.param.addEventListener('change',()=>updateYearOptions());
+ui.year.addEventListener('change',()=>updateFileOptions());
+ui.fileSel.addEventListener('change',()=>{ui.load.disabled=!selectedEntry()||loading;ui.saveNc.disabled=!selectedEntry()});
+
+async function loadEntry(entry){
+  if(!entry){setStatus('No file is available for this selection.','warn');return}
+  stopAnimation();ui.chartCard.style.display='none';lastSeries=null;
+  loading=true;setBusy(true,'Downloading file…');
+  setStatus(`Downloading ${entry.filename} (this can be several MB)…`);ui.progress.style.width='5%';
+  try{
+    const res=await fetch(entry.href,{cache:'no-store'});
+    if(!res.ok)throw new Error(`File download failed: HTTP ${res.status}`);
+    const total=Number(res.headers.get('content-length'))||0;
+    let buffer;
+    if(res.body&&total){
+      const reader=res.body.getReader(),chunks=[];let got=0;
+      for(;;){const{done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;ui.progress.style.width=`${5+Math.round(got/total*55)}%`;ui.loader.textContent=`Downloading… ${(got/1048576).toFixed(1)} / ${(total/1048576).toFixed(1)} MB`}
+      const u=new Uint8Array(got);let o=0;for(const c of chunks){u.set(c,o);o+=c.length}buffer=u.buffer;
+    }else buffer=await res.arrayBuffer();
+    ui.progress.style.width='65%';ui.loader.textContent='Decoding NetCDF4/HDF5…';setStatus('Decoding NetCDF4/HDF5 structure…');
+    await new Promise(r=>setTimeout(r,20));
+    file=await decodeFile(buffer,entry.filename);
+    Object.assign(file,{code:entry.code,source:entry.source,itemId:entry.itemId,entry});
+    ui.progress.style.width='100%';
+    ui.timelineBox.style.display='';ui.slider.max=String(file.nTime-1);
+    ui.slider.disabled=ui.play.disabled=ui.prev.disabled=ui.next.disabled=file.nTime<2;
+    updateLegend();
+    loading=false;
+    showFrame(0,{fit:!overlay});
+    setStatus(`Loaded ${file.nTime} time step(s), ${file.nLon}×${file.nLat} grid – ${entryLabel(entry)}.`,'ok');
+  }catch(e){console.error(e);setStatus(`Could not load the file: ${e?.message||e}`,'err')}
+  finally{loading=false;setBusy(false);setTimeout(()=>{ui.progress.style.width='0%'},700)}
+}
+ui.load.addEventListener('click',()=>loadEntry(selectedEntry()));
+ui.saveNc.addEventListener('click',async()=>{const e=selectedEntry();if(!e)return;ui.saveNc.disabled=true;try{await triggerDownload(e.href,e.filename);toast(`Saved ${e.filename}`)}catch(err){toast(`Error: ${err.message}`,'err')}finally{ui.saveNc.disabled=false}});
+ui.refresh.addEventListener('click',loadCatalog);
+ui.slider.addEventListener('input',()=>{stopAnimation();showFrame(Number(ui.slider.value))});
+ui.play.addEventListener('click',toggleAnimation);
+ui.prev.addEventListener('click',()=>{stopAnimation();showFrame(currentIndex-1)});
+ui.next.addEventListener('click',()=>{stopAnimation();showFrame(currentIndex+1)});
+ui.speed.addEventListener('change',()=>{if(timer){stopAnimation();toggleAnimation()}});
+
+// open a catalogue entry in the viewer (used from the Download tab)
+function viewEntry(e){
+  showTab('viewer');
+  ui.param.value=e.code;updateYearOptions(e.startYear);updateFileOptions(e.uid);
+  loadEntry(e);
+}
+
+// ═════════════════════════════ DOWNLOADER ═════════════════════════════
+const dl={src:'archive',params:new Set(['msg.sis.m']),years:new Set([new Date().getUTCFullYear()-1]),items:[],filtered:[],checked:new Set(),queue:[]};
+
+function dlCatalogReady(){
+  // drop selections that no longer exist
+  for(const p of [...dl.params])if(!byCode.has(p))dl.params.delete(p);
+  if(!dl.params.size&&byCode.size)dl.params.add(byCode.has('msg.sis.m')?'msg.sis.m':[...byCode.keys()][0]);
+  buildParamGroups();buildYearGrid();
+}
+function buildParamGroups(){
+  const box=$('paramGroups'),q=$('paramFilter').value.trim().toLowerCase();
+  const groups=new Map();
+  for(const code of [...byCode.keys()].sort()){
+    const pi=paramInfo(code),list=byCode.get(code);
+    const avail=dl.src==='archive'?list.some(e=>e.source==='archive'):dl.src==='last'?list.some(e=>e.source==='last'):true;
+    if(!avail)continue;
+    if(q&&!(`${code} ${pi.desc} ${pi.group} ${pi.resLabel}`.toLowerCase().includes(q)))continue;
+    if(!groups.has(pi.group))groups.set(pi.group,[]);groups.get(pi.group).push(code);
+  }
+  if(!groups.size){box.innerHTML='<div class="empty">No parameter matches.</div>';return}
+  const order=GROUP_ORDER.filter(g=>groups.has(g)).concat([...groups.keys()].filter(g=>!GROUP_ORDER.includes(g)));
+  box.innerHTML=order.map(g=>`<div class="pgroup">${esc(g)}</div><div class="pgrid">${groups.get(g).map(code=>{const pi=paramInfo(code);return `<div class="pcard${dl.params.has(code)?' sel':''}" data-code="${esc(code)}" title="${esc(pi.resLabel+' '+pi.desc)}"><div class="pcode">${esc(code)}</div><div class="pdesc">${esc(pi.resLabel)} · ${esc(pi.desc)}</div></div>`}).join('')}</div>`).join('');
+}
+$('paramGroups').addEventListener('click',e=>{const c=e.target.closest('.pcard');if(!c)return;const code=c.dataset.code;dl.params.has(code)?dl.params.delete(code):dl.params.add(code);c.classList.toggle('sel',dl.params.has(code))});
+$('paramFilter').addEventListener('input',buildParamGroups);
+$('pNone').addEventListener('click',()=>{dl.params.clear();buildParamGroups()});
+
+function archiveYears(){return new Set(catalog.filter(e=>e.source==='archive').map(e=>e.startYear))}
+function buildYearGrid(){
+  const ys=archiveYears(),now=new Date().getUTCFullYear();let h='';
+  for(let y=now;y>=MIN_YEAR;y--){const ok=!catalog.length||ys.has(y);h+=`<div class="ychip${dl.years.has(y)?' sel':''}${ok?'':' na'}" data-y="${y}">${y}</div>`}
+  $('yearGrid').innerHTML=h;
+}
+$('yearGrid').addEventListener('click',e=>{const c=e.target.closest('.ychip');if(!c||c.classList.contains('na'))return;const y=+c.dataset.y;dl.years.has(y)?dl.years.delete(y):dl.years.add(y);c.classList.toggle('sel',dl.years.has(y))});
+function setYears(fn){const ys=archiveYears(),now=new Date().getUTCFullYear();dl.years.clear();for(let y=now;y>=MIN_YEAR;y--)if(ys.has(y)&&fn(y,now))dl.years.add(y);buildYearGrid()}
+$('yAll').addEventListener('click',()=>setYears(()=>true));
+$('yNone').addEventListener('click',()=>setYears(()=>false));
+$('yTen').addEventListener('click',()=>setYears((y,now)=>y>now-10));
+
+const SRC_HINT={archive:'Archive files from 2004. Hourly = one file per month, daily/monthly/yearly = one file per year.',last:'All files of the monthly items (“CH at MM.YYYY”, last ~14 months). Year selection is not used.',both:'Archive files of the selected years plus all files of the recent monthly items.'};
+$('srcSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;dl.src=b.dataset.src;for(const x of $('srcSeg').children)x.classList.toggle('active',x===b);$('srcHint').textContent=SRC_HINT[dl.src];$('yearBlock').style.opacity=dl.src==='last'?.4:1;buildParamGroups()});
+
+$('showFilesBtn').addEventListener('click',()=>{
+  if(!catalog.length){toast('Catalogue not loaded yet','err');return}
+  if(!dl.params.size){toast('Please select at least one parameter','err');return}
+  if(dl.src!=='last'&&!dl.years.size){toast('Please select at least one year','err');return}
+  dl.items=catalog.filter(e=>{
+    if(!dl.params.has(e.code))return false;
+    if(e.source==='last')return dl.src!=='archive';
+    return dl.src!=='last'&&dl.years.has(e.startYear);
+  });
+  dl.checked.clear();
+  const params=[...new Set(dl.items.map(i=>i.code))].sort(),years=[...new Set(dl.items.map(i=>i.startYear))].sort((a,b)=>b-a);
+  $('fParam').innerHTML='<option value="">All parameters</option>'+params.map(p=>`<option>${esc(p)}</option>`).join('');
+  $('fYear').innerHTML='<option value="">All years</option>'+years.map(y=>`<option>${y}</option>`).join('');
+  applyFilter();
+  toast(dl.items.length?`${dl.items.length} file(s) found`:'No matching files',dl.items.length?'ok':'err');
+});
+
+function applyFilter(){
+  const s=$('fName').value.toLowerCase(),fp=$('fParam').value,fy=$('fYear').value,sort=$('fSort').value;
+  dl.filtered=dl.items.filter(i=>(!s||i.filename.toLowerCase().includes(s))&&(!fp||i.code===fp)&&(!fy||String(i.startYear)===fy));
+  dl.filtered.sort((a,b)=>sort==='name'?a.filename.localeCompare(b.filename):sort==='param'?a.code.localeCompare(b.code)||(b.start-a.start):(b.start-a.start));
+  renderTable();
+}
+['fName','fParam','fYear','fSort'].forEach(id=>$(id).addEventListener(id==='fName'?'input':'change',applyFilter));
+
+function renderTable(){
+  const tb=$('tBody');
+  if(!dl.filtered.length){tb.innerHTML='';$('tState').innerHTML=`<div class="empty">${dl.items.length?'No file matches the filter.':'<b>No files listed yet</b><br>Select parameters (and years), then click “Show matching files”.'}</div>`}
+  else{
+    $('tState').innerHTML='';
+    tb.innerHTML=dl.filtered.map((e,i)=>`<tr data-i="${i}"><td><input type="checkbox" data-i="${i}"${dl.checked.has(e.uid)?' checked':''}></td><td class="fn" title="${esc(e.filename)}">${esc(e.filename)}</td><td><span class="pbadge">${esc(e.code)}</span></td><td><span class="src-tag src-${e.source}">${e.source==='archive'?'archive':esc(e.itemId)}</span></td><td>${fmtDate(e.start)}</td><td>${fmtDate(e.end)}</td><td><button class="secondary mini" data-act="view" data-i="${i}" title="Show on map">👁 View</button><button class="mini" data-act="dl" data-i="${i}">⬇ DL</button></td></tr>`).join('');
+  }
+  $('chkAll').checked=dl.filtered.length>0&&dl.filtered.every(e=>dl.checked.has(e.uid));
+  updateStats();
+}
+$('tBody').addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-act]');
+  if(btn){const it=dl.filtered[+btn.dataset.i];if(btn.dataset.act==='view')viewEntry(it);else triggerDownload(it.href,it.filename).catch(err=>toast(`Error: ${err.message}`,'err'));return}
+  const tr=e.target.closest('tr');if(!tr)return;
+  const it=dl.filtered[+tr.dataset.i];
+  if(e.target.matches('input[type=checkbox]')){e.target.checked?dl.checked.add(it.uid):dl.checked.delete(it.uid)}
+  else{const cb=tr.querySelector('input');cb.checked=!cb.checked;cb.checked?dl.checked.add(it.uid):dl.checked.delete(it.uid)}
+  updateStats();
+});
+function setAllChecked(on){for(const e of dl.filtered)on?dl.checked.add(e.uid):dl.checked.delete(e.uid);renderTable()}
+$('chkAll').addEventListener('change',e=>setAllChecked(e.target.checked));
+$('rAll').addEventListener('click',()=>setAllChecked(true));
+$('rNone').addEventListener('click',()=>setAllChecked(false));
+function updateStats(){
+  $('stTotal').textContent=dl.items.length||'–';$('stShown').textContent=dl.items.length?dl.filtered.length:'–';
+  $('stSel').textContent=dl.checked.size;$('stParams').textContent=new Set(dl.items.map(i=>i.code)).size||'–';
+  $('addQueueBtn').disabled=!dl.checked.size;
+}
+$('addQueueBtn').addEventListener('click',()=>{
+  let n=0;for(const uid of dl.checked){if(!dl.queue.some(q=>q.uid===uid)){const e=byUid.get(uid);if(e){dl.queue.push(e);n++}}}
+  renderQueue();toast(`${n} file(s) added to the queue`);
+});
+function renderQueue(){
+  $('qCount').textContent=`(${dl.queue.length})`;$('qInfo').textContent=`${dl.queue.length} file(s) in queue`;$('dlAllBtn').disabled=!dl.queue.length;
+  $('qList').innerHTML=dl.queue.length?dl.queue.map((q,i)=>`<div class="qitem" data-i="${i}"><span class="pbadge">${esc(q.code)}</span><span class="fn">${esc(q.filename)}</span><span class="src-tag src-${q.source}">${q.source==='archive'?q.startYear:esc(q.itemId)}</span><button data-rm="${i}" title="Remove">✕</button></div>`).join(''):'<div class="empty" style="padding:18px">Queue empty – select files and add them to the queue.</div>';
+}
+$('qList').addEventListener('click',e=>{const b=e.target.closest('button[data-rm]');if(b){dl.queue.splice(+b.dataset.rm,1);renderQueue()}});
+$('qClear').addEventListener('click',()=>{dl.queue=[];renderQueue()});
+$('dlAllBtn').addEventListener('click',async()=>{
+  if(!dl.queue.length)return;const btn=$('dlAllBtn');btn.disabled=true;btn.textContent='⏳ Loading…';
+  let ok=0;const items=[...dl.queue];
+  for(let i=0;i<items.length;i++){
+    $('qProg').textContent=`${i+1} / ${items.length}`;$('qBar').style.width=`${Math.round(i/items.length*100)}%`;
+    document.querySelectorAll('.qitem').forEach(el=>el.classList.toggle('active',+el.dataset.i===i));
+    try{await triggerDownload(items[i].href,items[i].filename);ok++}catch(e){toast(`Error with ${items[i].filename}: ${e.message}`,'err')}
+  }
+  $('qBar').style.width='100%';$('qProg').textContent='Done ✓';btn.disabled=false;btn.textContent='⬇ Download all';
+  document.querySelectorAll('.qitem').forEach(el=>el.classList.remove('active'));
+  toast(`${ok} of ${items.length} file(s) downloaded`);
+});
+
+// Fetch as Blob then save via object URL – reliable in Chrome/Edge (no cross-origin download blocking),
+// each download finishes before the next one starts.
+async function triggerDownload(url,filename){
+  const r=await fetch(url);if(!r.ok)throw new Error(`HTTP ${r.status}`);
+  downloadBlob(await r.blob(),filename);
+  await new Promise(res=>setTimeout(res,250));
+}
+
+// ═════════════════════════════ start ═════════════════════════════
+buildYearGrid();
+loadCatalog();
+Promise.all([loadScript('https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js'),loadScript('https://cdn.jsdelivr.net/npm/jsfive@0.3.10/dist/browser/hdf5.js')]).catch(()=>{});
+</script>
+</body>
+</html>
